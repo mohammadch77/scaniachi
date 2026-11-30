@@ -7,7 +7,7 @@ Type=simple
 User=www-data
 WorkingDirectory=/var/www/scaniachi/apps/api
 EnvironmentFile=/var/www/scaniachi/.env
-ExecStart=/usr/bin/node dist/main.js
+ExecStart=/usr/bin/node dist/src/main.js
 Restart=always
 RestartSec=5
 
