@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { OrderStatus, PartCondition } from '@prisma/client';
+import { BannerSlot, DiscountType, MediaType, OrderStatus, PartCondition } from '@prisma/client';
 import { toFinglishSlug } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TelegramService } from '../telegram/telegram.service';
+import { SmsService } from '../sms/sms.service';
 import {
   AdminCreateProductDto,
   AdminUpdateMissingPartDto,
@@ -15,6 +16,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly telegram: TelegramService,
+    private readonly sms: SmsService,
   ) {}
 
   async getDashboardSummary() {
@@ -128,7 +130,7 @@ export class AdminService {
   async updateOrderStatus(adminId: string, orderId: string, dto: AdminUpdateOrderDto) {
     const existing = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { user: { select: { telegramChatId: true } } },
+      include: { user: { select: { phone: true, telegramChatId: true } } },
     });
     if (!existing) throw new NotFoundException('سفارش یافت نشد.');
 
@@ -159,6 +161,15 @@ export class AdminService {
       updated.trackingCode,
       existing.user.telegramChatId,
     );
+
+    if (updated.status === OrderStatus.SHIPPED && updated.trackingCode) {
+      this.sms
+        .sendTransactional(
+          existing.user.phone,
+          `سفارش ${updated.orderNumber} از اسکانیاچی ارسال شد. شماره بارنامه/رهگیری: ${updated.trackingCode}`,
+        )
+        .catch(() => undefined);
+    }
 
     return updated;
   }
@@ -231,9 +242,135 @@ export class AdminService {
     return updated;
   }
 
-  /**
-   * Generates UTF-8 BOM CSV (opens seamlessly in Persian Microsoft Excel!) for sales & customer reports.
-   */
+  async listProducts() {
+    return this.prisma.product.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      include: {
+        category: { select: { id: true, nameFa: true, slug: true } },
+        media: { orderBy: { sortOrder: 'asc' } },
+      },
+    });
+  }
+
+  async updateProduct(
+    adminId: string,
+    id: string,
+    patch: {
+      priceToman?: number;
+      partnerPriceToman?: number | null;
+      stockQty?: number;
+      isActive?: boolean;
+      isFeatured?: boolean;
+      titleFa?: string;
+    },
+  ) {
+    const updated = await this.prisma.product.update({
+      where: { id },
+      data: {
+        ...(patch.priceToman !== undefined ? { priceToman: BigInt(patch.priceToman) } : {}),
+        ...(patch.partnerPriceToman !== undefined
+          ? { partnerPriceToman: patch.partnerPriceToman === null ? null : BigInt(patch.partnerPriceToman) }
+          : {}),
+        ...(patch.stockQty !== undefined ? { stockQty: patch.stockQty } : {}),
+        ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
+        ...(patch.isFeatured !== undefined ? { isFeatured: patch.isFeatured } : {}),
+        ...(patch.titleFa !== undefined ? { titleFa: patch.titleFa.trim() } : {}),
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'PRODUCT_UPDATE', entityType: 'Product', entityId: id, afterJson: patch },
+    });
+    return updated;
+  }
+
+  async attachProductMedia(
+    adminId: string,
+    productId: string,
+    media: { url: string; type: MediaType; mimeType: string; sizeBytes: number; altFa?: string },
+  ) {
+    const created = await this.prisma.productMedia.create({
+      data: {
+        productId,
+        url: media.url,
+        type: media.type,
+        mimeType: media.mimeType,
+        sizeBytes: media.sizeBytes,
+        altFa: media.altFa || null,
+      },
+    });
+    if (media.type === MediaType.VIDEO) {
+      await this.prisma.product.update({ where: { id: productId }, data: { hasVideo: true } });
+    }
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'PRODUCT_MEDIA_ADD', entityType: 'Product', entityId: productId, afterJson: { url: media.url, type: media.type } },
+    });
+    return created;
+  }
+
+  async listBanners() {
+    return this.prisma.banner.findMany({ orderBy: [{ slot: 'asc' }, { sortOrder: 'asc' }] });
+  }
+
+  async createBanner(
+    adminId: string,
+    dto: { slot: BannerSlot; titleFa: string; subtitleFa?: string; targetUrl?: string; imageUrl?: string },
+  ) {
+    const b = await this.prisma.banner.create({
+      data: {
+        slot: dto.slot,
+        titleFa: dto.titleFa.trim(),
+        subtitleFa: dto.subtitleFa?.trim() || null,
+        targetUrl: dto.targetUrl?.trim() || null,
+        imageUrl: dto.imageUrl?.trim() || null,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'BANNER_CREATE', entityType: 'Banner', entityId: b.id },
+    });
+    return b;
+  }
+
+  async deleteBanner(adminId: string, id: string) {
+    await this.prisma.banner.delete({ where: { id } });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'BANNER_DELETE', entityType: 'Banner', entityId: id },
+    });
+    return { deleted: true };
+  }
+
+  async listCoupons() {
+    return this.prisma.discountCoupon.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  async createCoupon(
+    adminId: string,
+    dto: { code: string; type: DiscountType; value: number; maxDiscountToman?: number; maxUses?: number },
+  ) {
+    const c = await this.prisma.discountCoupon.create({
+      data: {
+        code: dto.code.trim().toUpperCase(),
+        type: dto.type,
+        value: BigInt(dto.value),
+        maxDiscountToman: dto.maxDiscountToman ? BigInt(dto.maxDiscountToman) : null,
+        maxUses: dto.maxUses ?? null,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'COUPON_CREATE', entityType: 'DiscountCoupon', entityId: c.id },
+    });
+    return c;
+  }
+
+  async listAuditLogs() {
+    return this.prisma.auditLog.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 60,
+      include: { actor: { select: { fullName: true, phone: true } } },
+    });
+  }
+
   async exportOrdersCsv(): Promise<string> {
     const orders = await this.prisma.order.findMany({
       orderBy: { createdAt: 'desc' },

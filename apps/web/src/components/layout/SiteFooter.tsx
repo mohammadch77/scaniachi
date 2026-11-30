@@ -54,7 +54,21 @@ export function SiteFooter() {
                     • سبد خرید و تسویه‌حساب
                   </Link>
                 </li>
-                <li>• تضمین اصالت و مهلت تست فنی</li>
+                <li>
+                  <Link href="/blog" className="hover:text-white">
+                    • مقالات و راهنمای فنی اسکانیا
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/about-scaniachi" className="hover:text-white">
+                    • درباره‌ی مجموعه‌ی اسکانیاچی
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/contact-scaniachi" className="hover:text-white">
+                    • تماس مستقیم و مشاوره
+                  </Link>
+                </li>
               </ul>
             </div>
 

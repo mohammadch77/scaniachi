@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Header, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { OrderStatus, UserRole } from '@prisma/client';
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BannerSlot, DiscountType, MediaType, OrderStatus, UserRole } from '@prisma/client';
 import { AdminService } from './admin.service';
 import {
   AdminCreateProductDto,
@@ -26,9 +26,77 @@ export class AdminController {
     return this.admin.getDashboardSummary();
   }
 
+  @Get('products')
+  products() {
+    return this.admin.listProducts();
+  }
+
   @Post('products')
   createProduct(@CurrentUser() user: AuthUserPayload, @Body() dto: AdminCreateProductDto) {
     return this.admin.createProduct(user.sub, dto);
+  }
+
+  @Patch('products/:id')
+  updateProduct(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      priceToman?: number;
+      partnerPriceToman?: number | null;
+      stockQty?: number;
+      isActive?: boolean;
+      isFeatured?: boolean;
+      titleFa?: string;
+    },
+  ) {
+    return this.admin.updateProduct(user.sub, id, body);
+  }
+
+  @Post('products/:id/media')
+  attachMedia(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() body: { url: string; type: MediaType; mimeType: string; sizeBytes: number; altFa?: string },
+  ) {
+    return this.admin.attachProductMedia(user.sub, id, body);
+  }
+
+  @Get('banners')
+  banners() {
+    return this.admin.listBanners();
+  }
+
+  @Post('banners')
+  createBanner(
+    @CurrentUser() user: AuthUserPayload,
+    @Body() body: { slot: BannerSlot; titleFa: string; subtitleFa?: string; targetUrl?: string; imageUrl?: string },
+  ) {
+    return this.admin.createBanner(user.sub, body);
+  }
+
+  @Delete('banners/:id')
+  deleteBanner(@CurrentUser() user: AuthUserPayload, @Param('id') id: string) {
+    return this.admin.deleteBanner(user.sub, id);
+  }
+
+  @Get('coupons')
+  coupons() {
+    return this.admin.listCoupons();
+  }
+
+  @Post('coupons')
+  createCoupon(
+    @CurrentUser() user: AuthUserPayload,
+    @Body() body: { code: string; type: DiscountType; value: number; maxDiscountToman?: number; maxUses?: number },
+  ) {
+    return this.admin.createCoupon(user.sub, body);
+  }
+
+  @Get('audit-logs')
+  @Roles(UserRole.ADMIN)
+  auditLogs() {
+    return this.admin.listAuditLogs();
   }
 
   @Get('orders')

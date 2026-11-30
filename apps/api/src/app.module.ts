@@ -21,6 +21,11 @@ import { TelegramController } from './modules/telegram/telegram.controller';
 import { TelegramService } from './modules/telegram/telegram.service';
 import { AdminController } from './modules/admin/admin.controller';
 import { AdminService } from './modules/admin/admin.service';
+import { SmsService } from './modules/sms/sms.service';
+import { PaymentsController } from './modules/payments/payments.controller';
+import { PaymentsService } from './modules/payments/payments.service';
+import { AccountController } from './modules/account/account.controller';
+import { CmsController } from './modules/cms/cms.controller';
 
 @Module({
   imports: [
@@ -40,6 +45,9 @@ import { AdminService } from './modules/admin/admin.service';
     FxController,
     TelegramController,
     AdminController,
+    PaymentsController,
+    AccountController,
+    CmsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -50,6 +58,8 @@ import { AdminService } from './modules/admin/admin.service';
     FxService,
     TelegramService,
     AdminService,
+    SmsService,
+    PaymentsService,
   ],
 })
 export class AppModule {}
