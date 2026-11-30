@@ -1,0 +1,15 @@
+[Unit]
+Description=ScaniaChi Next.js SSR Storefront
+After=network.target scaniachi-api.service
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/scaniachi/apps/web
+EnvironmentFile=/var/www/scaniachi/.env
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

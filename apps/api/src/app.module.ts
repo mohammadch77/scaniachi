@@ -13,6 +13,14 @@ import { MissingPartsController } from './modules/missing-parts/missing-parts.co
 import { OrdersController } from './modules/orders/orders.controller';
 import { OrdersService } from './modules/orders/orders.service';
 import { UploadsController } from './modules/uploads/uploads.controller';
+import { WalletController } from './modules/wallet/wallet.controller';
+import { WalletService } from './modules/wallet/wallet.service';
+import { FxController } from './modules/fx/fx.controller';
+import { FxService } from './modules/fx/fx.service';
+import { TelegramController } from './modules/telegram/telegram.controller';
+import { TelegramService } from './modules/telegram/telegram.service';
+import { AdminController } from './modules/admin/admin.controller';
+import { AdminService } from './modules/admin/admin.service';
 
 @Module({
   imports: [
@@ -28,12 +36,20 @@ import { UploadsController } from './modules/uploads/uploads.controller';
     MissingPartsController,
     OrdersController,
     UploadsController,
+    WalletController,
+    FxController,
+    TelegramController,
+    AdminController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     AuthService,
     CatalogService,
     OrdersService,
+    WalletService,
+    FxService,
+    TelegramService,
+    AdminService,
   ],
 })
 export class AppModule {}

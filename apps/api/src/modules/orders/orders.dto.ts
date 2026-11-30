@@ -70,6 +70,11 @@ export class CreateOrderDto {
   paymentMethod: PaymentMethod;
 
   @IsOptional()
+  @IsInt()
+  @Min(0)
+  walletUseAmountToman?: number; // Used when paymentMethod === HYBRID
+
+  @IsOptional()
   @IsEnum(CurrencyCode)
   displayCurrency?: CurrencyCode;
 

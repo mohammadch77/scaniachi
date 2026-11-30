@@ -144,6 +144,13 @@ export function SiteHeader() {
 
           <div className="order-2 flex items-center gap-2 md:order-3">
             <Link
+              href="/account"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-card text-scania-navy transition hover:border-scania-blue hover:bg-scania-ice hover:text-scania-blue"
+              aria-label="پنل کاربری و کیف پول"
+            >
+              <AppIcon name="wallet" size={18} />
+            </Link>
+            <Link
               href="/cart"
               className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-card text-scania-navy transition hover:border-scania-blue hover:bg-scania-ice hover:text-scania-blue"
               aria-label="سبد خرید"

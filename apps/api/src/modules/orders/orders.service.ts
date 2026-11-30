@@ -1,13 +1,27 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CurrencyCode, DiscountType, OrderStatus, PaymentStatus, UserRole } from '@prisma/client';
+import {
+  CurrencyCode,
+  DiscountType,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  UserRole,
+  WalletTxType,
+} from '@prisma/client';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload } from '../../common/guards/auth.guards';
+import { WalletService } from '../wallet/wallet.service';
+import { TelegramService } from '../telegram/telegram.service';
 import { CreateOrderDto } from './orders.dto';
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly wallet: WalletService,
+    private readonly telegram: TelegramService,
+  ) {}
 
   async listShippingMethods() {
     return this.prisma.shippingMethod.findMany({
@@ -53,7 +67,7 @@ export class OrdersService {
     const usePartnerPrice =
       user.role === UserRole.ADMIN || (user.role === UserRole.PARTNER && user.isPartnerApproved);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const shippingMethod = await tx.shippingMethod.findFirst({
         where: { code: dto.shippingMethodCode, isActive: true },
       });
@@ -118,7 +132,19 @@ export class OrdersService {
         shippingCostToman = BigInt(0);
       }
 
-      const payableToman = subtotalToman - discountToman + shippingCostToman;
+      const totalOrderToman = subtotalToman - discountToman + shippingCostToman;
+
+      let walletUsedToman = BigInt(0);
+      if (dto.paymentMethod === PaymentMethod.WALLET) {
+        walletUsedToman = totalOrderToman;
+      } else if (dto.paymentMethod === PaymentMethod.HYBRID && dto.walletUseAmountToman) {
+        const reqWallet = BigInt(dto.walletUseAmountToman);
+        walletUsedToman = reqWallet > totalOrderToman ? totalOrderToman : reqWallet;
+      }
+
+      const payableToman = totalOrderToman - walletUsedToman;
+      const isFullyPaidByWallet = payableToman === BigInt(0) && walletUsedToman > BigInt(0);
+
       const fxRates = await tx.exchangeRate.findMany();
       const orderNumber = `SC-${Date.now().toString().slice(-6)}${crypto.randomInt(10, 99)}`;
 
@@ -128,48 +154,82 @@ export class OrdersService {
           userId: user.sub,
           shippingMethodId: shippingMethod.id,
           couponId,
-          status:
-            dto.paymentMethod === 'BANK_TRANSFER'
+          status: isFullyPaidByWallet
+            ? OrderStatus.PAID
+            : dto.paymentMethod === PaymentMethod.BANK_TRANSFER
               ? OrderStatus.AWAITING_RECEIPT_REVIEW
               : OrderStatus.PENDING_PAYMENT,
           paymentMethod: dto.paymentMethod,
           subtotalToman,
           discountToman,
           shippingCostToman,
+          walletUsedToman,
           payableToman,
           displayCurrency: dto.displayCurrency ?? CurrencyCode.IRT,
           fxRateSnapshotJson: fxRates.map((r) => ({ currency: r.currency, rateToman: Number(r.rateToman) })),
           addressSnapshotJson: { ...dto.address },
           customerNote: dto.customerNote?.trim() || null,
+          paidAt: isFullyPaidByWallet ? new Date() : null,
           items: { create: preparedItems },
         },
         include: { items: true, shippingMethod: true },
       });
 
-      const authority = `AUTH-${crypto.randomBytes(12).toString('hex')}`;
-      await tx.paymentTransaction.create({
-        data: {
-          orderId: order.id,
+      // Atomic immutable ledger debit when using Wallet or Hybrid checkout
+      if (walletUsedToman > BigInt(0)) {
+        await this.wallet.appendEntryInTx(tx, {
           userId: user.sub,
-          gateway: process.env.PAYMENT_GATEWAY || 'sandbox',
-          authority,
-          amountToman: payableToman,
-          status: PaymentStatus.INITIATED,
-        },
-      });
+          txType: WalletTxType.ORDER_PAYMENT,
+          amountToman: -walletUsedToman,
+          reason: `پرداخت سفارش ${orderNumber}`,
+          idempotencyKey: `order-pay:${order.id}`,
+          referenceOrderId: order.id,
+          allowPartnerCredit: true,
+        });
+      }
+
+      // Award loyalty points automatically if paid immediately via wallet (1 point per 1,000,000 Toman)
+      if (isFullyPaidByWallet) {
+        const earnedPoints = Number(totalOrderToman / BigInt(1000000));
+        if (earnedPoints > 0) {
+          await tx.user.update({
+            where: { id: user.sub },
+            data: { loyaltyPoints: { increment: earnedPoints } },
+          });
+        }
+      }
+
+      const authority = payableToman > BigInt(0) ? `AUTH-${crypto.randomBytes(12).toString('hex')}` : null;
+      if (authority) {
+        await tx.paymentTransaction.create({
+          data: {
+            orderId: order.id,
+            userId: user.sub,
+            gateway: process.env.PAYMENT_GATEWAY || 'sandbox',
+            authority,
+            amountToman: payableToman,
+            status: PaymentStatus.INITIATED,
+          },
+        });
+      }
 
       return {
         order,
         payment: {
           authority,
+          paidByWallet: isFullyPaidByWallet,
           gateway: process.env.PAYMENT_GATEWAY || 'sandbox',
           redirectUrl:
-            dto.paymentMethod === 'BANK_TRANSFER'
+            !authority || dto.paymentMethod === PaymentMethod.BANK_TRANSFER
               ? null
               : `/checkout/payment?order=${order.orderNumber}&authority=${authority}`,
         },
       };
     });
+
+    // Fire-and-forget Telegram notification after transaction commits
+    this.telegram.notifyNewOrder(result.order).catch(() => undefined);
+    return result;
   }
 
   async myOrders(userId: string) {
