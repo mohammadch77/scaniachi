@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: scaniachi-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-scaniachi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scaniachi_dev_secret_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-scaniachi_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - scaniachi_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-scaniachi} -d ${POSTGRES_DB:-scaniachi_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  scaniachi_pgdata:

@@ -1,0 +1,186 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { CurrencyCode, DiscountType, OrderStatus, PaymentStatus, UserRole } from '@prisma/client';
+import * as crypto from 'crypto';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { AuthUserPayload } from '../../common/guards/auth.guards';
+import { CreateOrderDto } from './orders.dto';
+
+@Injectable()
+export class OrdersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listShippingMethods() {
+    return this.prisma.shippingMethod.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: 'asc' },
+    });
+  }
+
+  async validateCoupon(rawCode: string, subtotalToman: bigint) {
+    const code = rawCode.trim().toUpperCase();
+    const now = new Date();
+    const coupon = await this.prisma.discountCoupon.findUnique({ where: { code } });
+    if (!coupon || !coupon.isActive) throw new BadRequestException('کد تخفیف نامعتبر است.');
+    if (coupon.startsAt && coupon.startsAt > now) throw new BadRequestException('زمان شروع کد تخفیف نرسیده است.');
+    if (coupon.expiresAt && coupon.expiresAt < now) throw new BadRequestException('مهلت کد تخفیف به پایان رسیده است.');
+    if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) {
+      throw new BadRequestException('ظرفیت مصرف این کد تخفیف تکمیل شده است.');
+    }
+    if (coupon.minOrderToman !== null && subtotalToman < coupon.minOrderToman) {
+      throw new BadRequestException('مبلغ سبد خرید کمتر از حداقل مجاز این کد تخفیف است.');
+    }
+
+    let discountToman = BigInt(0);
+    if (coupon.type === DiscountType.PERCENTAGE) {
+      discountToman = (subtotalToman * coupon.value) / BigInt(100);
+      if (coupon.maxDiscountToman !== null && discountToman > coupon.maxDiscountToman) {
+        discountToman = coupon.maxDiscountToman;
+      }
+    } else {
+      discountToman = coupon.value > subtotalToman ? subtotalToman : coupon.value;
+    }
+
+    return { coupon, discountToman };
+  }
+
+  /**
+   * Security-critical atomic checkout:
+   * - Never trusts client prices
+   * - Atomically decrements stock with `gte: qty` guard against race conditions
+   * - Freezes unit prices, FX rates, and address snapshot for invoice integrity
+   */
+  async checkout(user: AuthUserPayload, dto: CreateOrderDto) {
+    const usePartnerPrice =
+      user.role === UserRole.ADMIN || (user.role === UserRole.PARTNER && user.isPartnerApproved);
+
+    return this.prisma.$transaction(async (tx) => {
+      const shippingMethod = await tx.shippingMethod.findFirst({
+        where: { code: dto.shippingMethodCode, isActive: true },
+      });
+      if (!shippingMethod) throw new NotFoundException('روش ارسال انتخاب‌شده معتبر نیست.');
+
+      const productIds = dto.items.map((i) => i.productId);
+      const products = await tx.product.findMany({
+        where: { id: { in: productIds }, isActive: true, deletedAt: null },
+      });
+      const productMap = new Map(products.map((p) => [p.id, p]));
+
+      let subtotalToman = BigInt(0);
+      const preparedItems: Array<{
+        productId: string;
+        partNumber: string;
+        titleFa: string;
+        unitPriceToman: bigint;
+        quantity: number;
+        totalToman: bigint;
+      }> = [];
+
+      for (const reqItem of dto.items) {
+        const product = productMap.get(reqItem.productId);
+        if (!product) {
+          throw new BadRequestException('یکی از قطعات انتخاب‌شده در فروشگاه موجود نیست.');
+        }
+        // Atomic conditional stock decrement prevents overselling under concurrency
+        const updated = await tx.product.updateMany({
+          where: { id: product.id, stockQty: { gte: reqItem.quantity } },
+          data: { stockQty: { decrement: reqItem.quantity }, soldCount: { increment: reqItem.quantity } },
+        });
+        if (updated.count === 0) {
+          throw new BadRequestException(`موجودی انبار برای قطعه «${product.titleFa}» کافی نیست.`);
+        }
+
+        const unitPriceToman =
+          usePartnerPrice && product.partnerPriceToman ? product.partnerPriceToman : product.priceToman;
+        const totalToman = unitPriceToman * BigInt(reqItem.quantity);
+        subtotalToman += totalToman;
+
+        preparedItems.push({
+          productId: product.id,
+          partNumber: product.partNumber,
+          titleFa: product.titleFa,
+          unitPriceToman,
+          quantity: reqItem.quantity,
+          totalToman,
+        });
+      }
+
+      let couponId: string | null = null;
+      let discountToman = BigInt(0);
+      if (dto.couponCode) {
+        const { coupon, discountToman: disc } = await this.validateCoupon(dto.couponCode, subtotalToman);
+        couponId = coupon.id;
+        discountToman = disc;
+        await tx.discountCoupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
+      }
+
+      let shippingCostToman = shippingMethod.isFreightCollect ? BigInt(0) : shippingMethod.baseCostToman;
+      if (shippingMethod.freeAboveToman !== null && subtotalToman >= shippingMethod.freeAboveToman) {
+        shippingCostToman = BigInt(0);
+      }
+
+      const payableToman = subtotalToman - discountToman + shippingCostToman;
+      const fxRates = await tx.exchangeRate.findMany();
+      const orderNumber = `SC-${Date.now().toString().slice(-6)}${crypto.randomInt(10, 99)}`;
+
+      const order = await tx.order.create({
+        data: {
+          orderNumber,
+          userId: user.sub,
+          shippingMethodId: shippingMethod.id,
+          couponId,
+          status:
+            dto.paymentMethod === 'BANK_TRANSFER'
+              ? OrderStatus.AWAITING_RECEIPT_REVIEW
+              : OrderStatus.PENDING_PAYMENT,
+          paymentMethod: dto.paymentMethod,
+          subtotalToman,
+          discountToman,
+          shippingCostToman,
+          payableToman,
+          displayCurrency: dto.displayCurrency ?? CurrencyCode.IRT,
+          fxRateSnapshotJson: fxRates.map((r) => ({ currency: r.currency, rateToman: Number(r.rateToman) })),
+          addressSnapshotJson: { ...dto.address },
+          customerNote: dto.customerNote?.trim() || null,
+          items: { create: preparedItems },
+        },
+        include: { items: true, shippingMethod: true },
+      });
+
+      const authority = `AUTH-${crypto.randomBytes(12).toString('hex')}`;
+      await tx.paymentTransaction.create({
+        data: {
+          orderId: order.id,
+          userId: user.sub,
+          gateway: process.env.PAYMENT_GATEWAY || 'sandbox',
+          authority,
+          amountToman: payableToman,
+          status: PaymentStatus.INITIATED,
+        },
+      });
+
+      return {
+        order,
+        payment: {
+          authority,
+          gateway: process.env.PAYMENT_GATEWAY || 'sandbox',
+          redirectUrl:
+            dto.paymentMethod === 'BANK_TRANSFER'
+              ? null
+              : `/checkout/payment?order=${order.orderNumber}&authority=${authority}`,
+        },
+      };
+    });
+  }
+
+  async myOrders(userId: string) {
+    return this.prisma.order.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      include: {
+        items: true,
+        shippingMethod: { select: { titleFa: true, isFreightCollect: true } },
+      },
+    });
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "scaniachi-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ScaniaChi Enterprise E-Commerce Platform — Built by Scene Studio (scenestudio.ir)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace=@scaniachi/api",
+    "dev:web": "npm run dev --workspace=@scaniachi/web",
+    "build": "npm run build --workspace=@scaniachi/shared && npm run build --workspace=@scaniachi/api && npm run build --workspace=@scaniachi/web",
+    "typecheck": "npm run typecheck --workspace=@scaniachi/shared && npm run typecheck --workspace=@scaniachi/api && npm run typecheck --workspace=@scaniachi/web",
+    "db:generate": "npm run prisma:generate --workspace=@scaniachi/api",
+    "db:migrate": "npm run prisma:migrate --workspace=@scaniachi/api",
+    "db:seed": "npm run prisma:seed --workspace=@scaniachi/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,49 @@
+@import '../styles/fonts.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* ===== ScaniaChi Official Blue & White Design System Tokens ===== */
+  --sc-navy: #002b6b;
+  --sc-navy-900: #001d4a;
+  --sc-blue: #0d5bd7;
+  --sc-blue-hover: #0946a8;
+  --sc-sky: #2589ff;
+  --sc-ice: #eef5ff;
+  --sc-ice-2: #dcebff;
+  --sc-red: #d90429;
+  --sc-red-soft: #fff0f3;
+
+  --bg-white: #ffffff;
+  --bg-canvas: #f5f8fc;
+  --bg-card: #f8fafd;
+  --border: #e2e9f2;
+  --border-strong: #cbd6e6;
+
+  --ink: #0f1d36;
+  --ink-2: #3d4f6b;
+  --muted: #6b7c97;
+
+  --font-sans: 'YekanBakh', 'VazirmatnLocal', Tahoma, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--ink);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
