@@ -86,13 +86,13 @@ export function SiteFooter() {
                 ))}
                 <li className="flex items-center gap-2">
                   <AppIcon name="send" size={14} className="text-scania-sky" />
-                  <a href={SITE_BRAND.telegramUrl} target="_blank" rel="noreferrer" className="font-mono text-white hover:underline">
+                  <a href={SITE_BRAND.telegramUrl} target="_blank" rel="noreferrer" dir="ltr" className="font-mono text-white hover:underline">
                     {SITE_BRAND.telegramHandle}
                   </a>
                 </li>
                 <li className="flex items-center gap-2">
                   <AppIcon name="sparkles" size={14} className="text-scania-sky" />
-                  <a href={SITE_BRAND.instagramUrl} target="_blank" rel="noreferrer" className="font-mono text-white hover:underline">
+                  <a href={SITE_BRAND.instagramUrl} target="_blank" rel="noreferrer" dir="ltr" className="font-mono text-white hover:underline">
                     {SITE_BRAND.instagramHandle}
                   </a>
                 </li>

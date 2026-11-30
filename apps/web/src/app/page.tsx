@@ -116,7 +116,7 @@ export default async function HomePage() {
               کانال و ربات تلگرام اسکانیاچی
             </strong>
             <span className="text-xs text-ink-soft">
-              اعلان موجودی جدید و استعلام فوری قطعات (<span className="font-mono">{SITE_BRAND.telegramHandle}</span>)
+              اعلان موجودی جدید و استعلام فوری قطعات (<span dir="ltr" className="inline-block font-mono">{SITE_BRAND.telegramHandle}</span>)
             </span>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-scania-blue px-4 py-2 text-xs font-extrabold text-white">
@@ -133,7 +133,7 @@ export default async function HomePage() {
         >
           <div>
             <strong className="block text-sm font-black text-scania-navy">
-              صفحه‌ی اینستاگرام اسکانیاچی (<span className="font-mono">{SITE_BRAND.instagramHandle}</span>)
+              صفحه‌ی اینستاگرام اسکانیاچی (<span dir="ltr" className="inline-block font-mono">{SITE_BRAND.instagramHandle}</span>)
             </strong>
             <span className="text-xs text-ink-soft">
               ویدیوهای واقعی تست قطعات، مشترکات اسکانیا و گزارش اجناس ارسالی روزانه
@@ -166,7 +166,7 @@ export default async function HomePage() {
             <Link
               key={cat.slug}
               href={`/category/${cat.slug}`}
-              className="group flex items-center justify-between gap-4 rounded-panel border border-line bg-gradient-to-l from-white to-scania-ice/60 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-scania-blue hover:bg-white hover:shadow-card"
+              className="group flex items-center justify-between gap-4 rounded-panel border border-line bg-gradient-to-l from-white to-scania-ice p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-scania-blue hover:bg-white hover:shadow-card"
             >
               <div>
                 <h3 className="mb-1 text-base font-black text-scania-navy group-hover:text-scania-blue">

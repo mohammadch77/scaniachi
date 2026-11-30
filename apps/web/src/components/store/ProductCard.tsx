@@ -66,7 +66,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
           )}
 
           {product.hasVideo && (
-            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-scania-navy/90 px-2 py-0.5 text-[10px] font-bold text-white">
+            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-scania-navy px-2 py-0.5 text-[10px] font-bold text-white shadow-soft">
               <AppIcon name="play" size={11} />
               ویدیو دارد
             </span>
