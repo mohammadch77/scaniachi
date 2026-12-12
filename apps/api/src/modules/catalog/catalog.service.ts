@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CurrencyCode, PartCondition, Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload } from '../../common/guards/auth.guards';
+import { DEFAULT_SITE_SETTINGS } from '../cms/default-settings';
 
 export interface ProductQueryParams {
   categorySlug?: string;
@@ -47,12 +48,18 @@ export class CatalogService {
   async getBootstrap(user?: AuthUserPayload) {
     const showPartner = this.canSeePartnerPrice(user);
     const now = new Date();
-    const [categories, featuredProducts, banners, flashSales, fx] = await Promise.all([
+    const [categories, featuredProducts, banners, flashSales, fx, settingRows] = await Promise.all([
       this.prisma.category.findMany({
         where: { isActive: true, deletedAt: null, parentId: null },
         orderBy: { sortOrder: 'asc' },
         include: {
           children: { where: { isActive: true, deletedAt: null }, orderBy: { sortOrder: 'asc' } },
+          products: {
+            where: { isActive: true, deletedAt: null },
+            orderBy: { createdAt: 'desc' },
+            take: 4,
+            select: { id: true, slug: true, titleFa: true, partNumber: true, stockQty: true },
+          },
           _count: { select: { products: { where: { isActive: true, deletedAt: null } } } },
         },
       }),
@@ -81,7 +88,13 @@ export class CatalogService {
         take: 1,
       }),
       this.getFxSnapshot(),
+      this.prisma.siteSetting.findMany(),
     ]);
+
+    const siteSettings: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
+    for (const row of settingRows) {
+      siteSettings[row.key] = row.value;
+    }
 
     return {
       fx,
@@ -89,6 +102,7 @@ export class CatalogService {
       featuredProducts: featuredProducts.map((p) => this.sanitizeProduct(p, showPartner)),
       banners,
       activeFlashSale: flashSales[0] ?? null,
+      siteSettings,
     };
   }
 

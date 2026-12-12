@@ -53,17 +53,17 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         <span className="font-bold text-scania-navy">{currentCat?.nameFa || 'همه‌ی قطعات اسکانیا'}</span>
       </nav>
 
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-panel border border-line bg-white p-5 shadow-soft">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-panel border border-line bg-white p-4 shadow-soft sm:p-5">
         <div>
-          <h1 className="text-2xl font-black text-scania-navy">
+          <h1 className="text-xl font-black text-scania-navy sm:text-2xl">
             {sp.q ? `نتایج جستجو برای «${sp.q}»` : currentCat?.nameFa || 'همه‌ی قطعات استوک اصلی اسکانیا'}
           </h1>
-          <p className="mt-1 text-xs text-ink-muted">
+          <p className="mt-1 text-xs leading-6 text-ink-muted">
             {currentCat?.descriptionFa || 'جستجو و فیلتر تخصصی بر اساس شماره‌ی فنی OEM، مدل اسکانیا و وضعیت موجودی'} ({total} قطعه)
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2 text-xs">
+        <div className="flex flex-wrap gap-1.5 text-xs sm:gap-2">
           {[
             { key: '', label: 'جدیدترین' },
             { key: 'discount', label: 'تخفیف‌دار' },
@@ -73,7 +73,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             <Link
               key={s.key}
               href={`/category/${slug}${s.key ? `?sort=${s.key}` : ''}`}
-              className={`rounded-full border px-3.5 py-1.5 font-bold transition ${
+              className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition sm:px-3.5 sm:text-xs ${
                 (sp.sort || '') === s.key
                   ? 'border-scania-blue bg-scania-blue text-white'
                   : 'border-line bg-surface-canvas text-ink-soft hover:border-scania-blue'

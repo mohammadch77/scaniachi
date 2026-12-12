@@ -1,9 +1,19 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { BannerSlot, DiscountType, MediaType, OrderStatus, PartCondition, Prisma } from '@prisma/client';
+import {
+  BannerSlot,
+  DiscountType,
+  MediaType,
+  OrderStatus,
+  PartCondition,
+  PartnerAppStatus,
+  Prisma,
+  UserRole,
+} from '@prisma/client';
 import { toFinglishSlug } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { SmsService } from '../sms/sms.service';
+import { DEFAULT_SITE_SETTINGS } from '../cms/default-settings';
 import {
   AdminCreateCategoryDto,
   AdminCreateProductDto,
@@ -543,5 +553,216 @@ export class AdminService {
       .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
       .join('\r\n');
     return `\uFEFF${csv}`;
+  }
+
+  // ==================== SITE SETTINGS CMS ====================
+  async getSiteSettings() {
+    const rows = await this.prisma.siteSetting.findMany();
+    const map: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
+    for (const r of rows) map[r.key] = r.value;
+    return map;
+  }
+
+  async updateSiteSetting(adminId: string, key: string, value: unknown) {
+    const saved = await this.prisma.siteSetting.upsert({
+      where: { key },
+      update: { value: value as Prisma.InputJsonValue },
+      create: { key, value: value as Prisma.InputJsonValue },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'SETTING_UPDATE', entityType: 'SiteSetting', entityId: key },
+    });
+    return saved;
+  }
+
+  // ==================== BLOG CMS (AVINA / WORDPRESS STYLE) ====================
+  async listBlogCategories() {
+    return this.prisma.blogCategory.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { nameFa: 'asc' }],
+      include: { _count: { select: { posts: true } } },
+    });
+  }
+
+  async createBlogCategory(
+    adminId: string,
+    dto: { nameFa: string; nameEn?: string; slug?: string; descriptionFa?: string; sortOrder?: number },
+  ) {
+    const cat = await this.prisma.blogCategory.create({
+      data: {
+        nameFa: dto.nameFa.trim(),
+        nameEn: dto.nameEn?.trim() || null,
+        slug: dto.slug?.trim() || toFinglishSlug(dto.nameFa),
+        descriptionFa: dto.descriptionFa?.trim() || null,
+        sortOrder: dto.sortOrder ?? 10,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'BLOG_CATEGORY_CREATE', entityType: 'BlogCategory', entityId: cat.id },
+    });
+    return cat;
+  }
+
+  async deleteBlogCategory(adminId: string, id: string) {
+    await this.prisma.blogCategory.delete({ where: { id } });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'BLOG_CATEGORY_DELETE', entityType: 'BlogCategory', entityId: id },
+    });
+    return { deleted: true };
+  }
+
+  async listBlogPosts() {
+    return this.prisma.blogPost.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { category: { select: { id: true, nameFa: true, slug: true } } },
+    });
+  }
+
+  async createBlogPost(
+    adminId: string,
+    dto: {
+      categoryId?: string | null;
+      titleFa: string;
+      titleEn?: string;
+      slug?: string;
+      excerptFa?: string;
+      excerptEn?: string;
+      bodyFa: string;
+      bodyEn?: string;
+      coverImageUrl?: string;
+      coverImageAlt?: string;
+      focusKeyword?: string;
+      tags?: string[];
+      seoTitleFa?: string;
+      seoDescFa?: string;
+      isPublished?: boolean;
+    },
+  ) {
+    const slug = dto.slug?.trim() || toFinglishSlug(dto.titleFa);
+    const post = await this.prisma.blogPost.create({
+      data: {
+        categoryId: dto.categoryId || null,
+        slug,
+        titleFa: dto.titleFa.trim(),
+        titleEn: dto.titleEn?.trim() || null,
+        excerptFa: dto.excerptFa?.trim() || null,
+        excerptEn: dto.excerptEn?.trim() || null,
+        bodyFa: dto.bodyFa.trim(),
+        bodyEn: dto.bodyEn?.trim() || null,
+        coverImageUrl: dto.coverImageUrl?.trim() || null,
+        coverImageAlt: dto.coverImageAlt?.trim() || null,
+        focusKeyword: dto.focusKeyword?.trim() || null,
+        tags: dto.tags ?? [],
+        seoTitleFa: dto.seoTitleFa?.trim() || dto.titleFa.trim(),
+        seoDescFa: dto.seoDescFa?.trim() || dto.excerptFa?.trim() || null,
+        isPublished: dto.isPublished ?? true,
+        publishedAt: dto.isPublished !== false ? new Date() : null,
+      },
+      include: { category: { select: { id: true, nameFa: true, slug: true } } },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'BLOG_POST_CREATE', entityType: 'BlogPost', entityId: post.id },
+    });
+    return post;
+  }
+
+  async updateBlogPost(
+    adminId: string,
+    id: string,
+    dto: {
+      categoryId?: string | null;
+      titleFa?: string;
+      titleEn?: string | null;
+      slug?: string;
+      excerptFa?: string | null;
+      excerptEn?: string | null;
+      bodyFa?: string;
+      bodyEn?: string | null;
+      coverImageUrl?: string | null;
+      coverImageAlt?: string | null;
+      focusKeyword?: string | null;
+      tags?: string[];
+      seoTitleFa?: string | null;
+      seoDescFa?: string | null;
+      isPublished?: boolean;
+    },
+  ) {
+    const post = await this.prisma.blogPost.update({
+      where: { id },
+      data: {
+        ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId || null } : {}),
+        ...(dto.titleFa !== undefined ? { titleFa: dto.titleFa.trim() } : {}),
+        ...(dto.titleEn !== undefined ? { titleEn: dto.titleEn?.trim() || null } : {}),
+        ...(dto.slug !== undefined ? { slug: dto.slug.trim() } : {}),
+        ...(dto.excerptFa !== undefined ? { excerptFa: dto.excerptFa?.trim() || null } : {}),
+        ...(dto.excerptEn !== undefined ? { excerptEn: dto.excerptEn?.trim() || null } : {}),
+        ...(dto.bodyFa !== undefined ? { bodyFa: dto.bodyFa.trim() } : {}),
+        ...(dto.bodyEn !== undefined ? { bodyEn: dto.bodyEn?.trim() || null } : {}),
+        ...(dto.coverImageUrl !== undefined ? { coverImageUrl: dto.coverImageUrl?.trim() || null } : {}),
+        ...(dto.coverImageAlt !== undefined ? { coverImageAlt: dto.coverImageAlt?.trim() || null } : {}),
+        ...(dto.focusKeyword !== undefined ? { focusKeyword: dto.focusKeyword?.trim() || null } : {}),
+        ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
+        ...(dto.seoTitleFa !== undefined ? { seoTitleFa: dto.seoTitleFa?.trim() || null } : {}),
+        ...(dto.seoDescFa !== undefined ? { seoDescFa: dto.seoDescFa?.trim() || null } : {}),
+        ...(dto.isPublished !== undefined
+          ? { isPublished: dto.isPublished, publishedAt: dto.isPublished ? new Date() : null }
+          : {}),
+      },
+      include: { category: { select: { id: true, nameFa: true, slug: true } } },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'BLOG_POST_UPDATE', entityType: 'BlogPost', entityId: id },
+    });
+    return post;
+  }
+
+  async deleteBlogPost(adminId: string, id: string) {
+    await this.prisma.blogPost.delete({ where: { id } });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'BLOG_POST_DELETE', entityType: 'BlogPost', entityId: id },
+    });
+    return { deleted: true };
+  }
+
+  // ==================== COOPERATION / PARTNER APPLICATIONS ====================
+  async listPartnerApplications() {
+    return this.prisma.partnerApplication.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  async reviewPartnerApplication(
+    adminId: string,
+    id: string,
+    dto: { status: PartnerAppStatus; adminNote?: string },
+  ) {
+    const app = await this.prisma.partnerApplication.update({
+      where: { id },
+      data: { status: dto.status, adminNote: dto.adminNote?.trim() || null },
+    });
+
+    const userWhere = app.userId ? { id: app.userId } : { phone: app.phone };
+    const matchedUser = await this.prisma.user.findFirst({ where: userWhere });
+    if (matchedUser) {
+      await this.prisma.user.update({
+        where: { id: matchedUser.id },
+        data: {
+          role: dto.status === PartnerAppStatus.APPROVED ? UserRole.PARTNER : UserRole.CUSTOMER,
+          isPartnerApproved: dto.status === PartnerAppStatus.APPROVED,
+          partnerCompanyName: app.companyName || matchedUser.partnerCompanyName,
+        },
+      });
+    }
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorUserId: adminId,
+        action: 'COOPERATION_REVIEW',
+        entityType: 'PartnerApplication',
+        entityId: id,
+        afterJson: { status: dto.status },
+      },
+    });
+    return app;
   }
 }

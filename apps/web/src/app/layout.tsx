@@ -46,7 +46,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body className="min-h-screen bg-surface-canvas text-ink">
-        <StoreProvider initialFx={bootstrap.fx}>
+        <StoreProvider
+          initialFx={bootstrap.fx}
+          initialSettings={bootstrap.siteSettings}
+          initialCategories={bootstrap.categories}
+        >
           <SiteHeader />
           <main>{children}</main>
           <SiteFooter />

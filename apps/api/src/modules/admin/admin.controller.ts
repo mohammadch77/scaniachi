@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { BannerSlot, DiscountType, MediaType, OrderStatus, UserRole } from '@prisma/client';
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { BannerSlot, DiscountType, MediaType, OrderStatus, PartnerAppStatus, UserRole } from '@prisma/client';
 import { AdminService } from './admin.service';
 import {
   AdminCreateCategoryDto,
@@ -185,5 +185,75 @@ export class AdminController {
     @Body() dto: AdminUpdateMissingPartDto,
   ) {
     return this.admin.updateMissingPart(admin.sub, id, dto);
+  }
+
+  @Get('settings')
+  getSettings() {
+    return this.admin.getSiteSettings();
+  }
+
+  @Put('settings/:key')
+  updateSetting(
+    @CurrentUser() admin: AuthUserPayload,
+    @Param('key') key: string,
+    @Body() body: { value: unknown },
+  ) {
+    return this.admin.updateSiteSetting(admin.sub, key, body.value);
+  }
+
+  @Get('blog/categories')
+  blogCategories() {
+    return this.admin.listBlogCategories();
+  }
+
+  @Post('blog/categories')
+  createBlogCategory(
+    @CurrentUser() admin: AuthUserPayload,
+    @Body() body: { nameFa: string; nameEn?: string; slug?: string; descriptionFa?: string; sortOrder?: number },
+  ) {
+    return this.admin.createBlogCategory(admin.sub, body);
+  }
+
+  @Delete('blog/categories/:id')
+  deleteBlogCategory(@CurrentUser() admin: AuthUserPayload, @Param('id') id: string) {
+    return this.admin.deleteBlogCategory(admin.sub, id);
+  }
+
+  @Get('blog/posts')
+  blogPosts() {
+    return this.admin.listBlogPosts();
+  }
+
+  @Post('blog/posts')
+  createBlogPost(@CurrentUser() admin: AuthUserPayload, @Body() body: Parameters<AdminService['createBlogPost']>[1]) {
+    return this.admin.createBlogPost(admin.sub, body);
+  }
+
+  @Patch('blog/posts/:id')
+  updateBlogPost(
+    @CurrentUser() admin: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() body: Parameters<AdminService['updateBlogPost']>[2],
+  ) {
+    return this.admin.updateBlogPost(admin.sub, id, body);
+  }
+
+  @Delete('blog/posts/:id')
+  deleteBlogPost(@CurrentUser() admin: AuthUserPayload, @Param('id') id: string) {
+    return this.admin.deleteBlogPost(admin.sub, id);
+  }
+
+  @Get('cooperation')
+  cooperationApps() {
+    return this.admin.listPartnerApplications();
+  }
+
+  @Patch('cooperation/:id')
+  reviewCooperation(
+    @CurrentUser() admin: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() body: { status: PartnerAppStatus; adminNote?: string },
+  ) {
+    return this.admin.reviewPartnerApplication(admin.sub, id, body);
   }
 }

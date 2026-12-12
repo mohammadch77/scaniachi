@@ -2,7 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { CurrencyCode, FxRatesSnapshot, LocaleCode } from '@scaniachi/shared';
-import type { ProductDto } from '@/lib/api/types';
+import type { CategoryDto, ProductDto } from '@/lib/api/types';
+import { DEFAULT_SITE_SETTINGS, type SiteSettingsMap } from '@/lib/site-settings';
 
 export interface CartEntry {
   product: Pick<ProductDto, 'id' | 'slug' | 'titleFa' | 'titleAr' | 'partNumber' | 'priceToman' | 'stockQty'>;
@@ -14,7 +15,10 @@ interface StoreContextValue {
   setCurrency: (c: CurrencyCode) => void;
   locale: LocaleCode;
   setLocale: (l: LocaleCode) => void;
+  isEn: boolean;
   fx: FxRatesSnapshot;
+  settings: SiteSettingsMap;
+  categories: CategoryDto[];
   cart: CartEntry[];
   cartCount: number;
   cartSubtotalToman: number;
@@ -33,9 +37,13 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 export function StoreProvider({
   children,
   initialFx,
+  initialSettings,
+  initialCategories,
 }: {
   children: React.ReactNode;
   initialFx: FxRatesSnapshot;
+  initialSettings?: SiteSettingsMap;
+  initialCategories?: CategoryDto[];
 }) {
   const [currency, setCurrency] = useState<CurrencyCode>('IRT');
   const [locale, setLocale] = useState<LocaleCode>('fa');
@@ -47,6 +55,8 @@ export function StoreProvider({
     try {
       const saved = localStorage.getItem('scaniachi_cart_v1');
       if (saved) setCart(JSON.parse(saved) as CartEntry[]);
+      const savedLoc = localStorage.getItem('scaniachi_locale_v1');
+      if (savedLoc === 'en' || savedLoc === 'fa') setLocale(savedLoc);
     } catch {
       // Ignore storage errors
     }
@@ -59,6 +69,16 @@ export function StoreProvider({
       // Ignore storage errors
     }
   }, [cart]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('scaniachi_locale_v1', locale);
+    } catch {
+      // Ignore storage errors
+    }
+    document.documentElement.dir = locale === 'en' ? 'ltr' : 'rtl';
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -77,7 +97,11 @@ export function StoreProvider({
       }
       return [...prev, { product, quantity: qty }];
     });
-    showToast(`«${product.titleFa}» به سبد خرید اضافه شد.`);
+    showToast(
+      locale === 'en'
+        ? `"${product.titleFa}" added to cart.`
+        : `«${product.titleFa}» به سبد خرید اضافه شد.`,
+    );
   };
 
   const updateQty = (productId: string, qty: number) => {
@@ -96,13 +120,19 @@ export function StoreProvider({
 
   const clearCart = () => setCart([]);
 
+  const settings = initialSettings ?? DEFAULT_SITE_SETTINGS;
+  const categories = initialCategories ?? [];
+
   const value = useMemo<StoreContextValue>(
     () => ({
       currency,
       setCurrency,
       locale,
       setLocale,
+      isEn: locale === 'en',
       fx: initialFx,
+      settings,
+      categories,
       cart,
       cartCount: cart.reduce((acc, i) => acc + i.quantity, 0),
       cartSubtotalToman: cart.reduce((acc, i) => acc + i.product.priceToman * i.quantity, 0),
@@ -115,7 +145,7 @@ export function StoreProvider({
       toastMessage,
       showToast,
     }),
-    [currency, locale, initialFx, cart, authModalOpen, toastMessage],
+    [currency, locale, initialFx, settings, categories, cart, authModalOpen, toastMessage],
   );
 
   return (
@@ -135,6 +165,6 @@ export function StoreProvider({
 
 export function useStore() {
   const ctx = useContext(StoreContext);
-  if (!ctx) throw new Error('useStore must be used inside StoreProvider');
+  if (!ctx) throw new Error('useStore must be used within StoreProvider');
   return ctx;
 }

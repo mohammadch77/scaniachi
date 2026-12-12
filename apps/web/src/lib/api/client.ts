@@ -1,4 +1,5 @@
 import type { BootstrapPayload, CategoryDto, ProductDto } from './types';
+import { DEFAULT_SITE_SETTINGS } from '@/lib/site-settings';
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -135,6 +136,7 @@ export async function fetchBootstrap(): Promise<BootstrapPayload> {
     fx: { USD: 68500, IQD: 52, updatedAt: new Date().toISOString() },
     categories: FALLBACK_CATEGORIES,
     featuredProducts: FALLBACK_PRODUCTS,
+    siteSettings: DEFAULT_SITE_SETTINGS,
   };
 }
 

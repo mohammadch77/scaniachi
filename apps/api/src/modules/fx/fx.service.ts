@@ -13,13 +13,18 @@ export class FxService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     const intervalMin = Number(process.env.FX_POLL_INTERVAL_MINUTES || 60);
-    if (process.env.FX_API_URL && intervalMin > 0) {
+    if (intervalMin > 0) {
+      setTimeout(() => {
+        this.syncFromExternalSource().catch((err) =>
+          this.logger.warn(`Initial FX sync warning: ${String(err)}`),
+        );
+      }, 5000);
       this.timer = setInterval(() => {
         this.syncFromExternalSource().catch((err) =>
           this.logger.warn(`Scheduled FX sync warning: ${String(err)}`),
         );
       }, intervalMin * 60 * 1000);
-      this.logger.log(`FX auto-sync scheduled every ${intervalMin} min.`);
+      this.logger.log(`FX hourly auto-sync scheduled every ${intervalMin} min.`);
     }
   }
 
@@ -230,42 +235,47 @@ export class FxService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Pulls USD & IQD rates from configured FX_API_URL (JSON returning { USD: number, IQD: number }).
+   * Pulls live USD-to-Toman rate hourly from FX_API_URL or Nobitex public USDTIRT orderbook.
    */
   async syncFromExternalSource() {
     if (this.isSyncing) return { skipped: true, reason: 'همگام‌سازی در حال اجراست.' };
-    const apiUrl = process.env.FX_API_URL;
-    if (!apiUrl) {
-      return { skipped: true, reason: 'آدرس منبع نرخ ارز (FX_API_URL) تنظیم نشده است؛ از حالت ثبت دستی استفاده کنید.' };
-    }
-
     this.isSyncing = true;
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
-      const res = await fetch(apiUrl, { signal: controller.signal });
-      clearTimeout(timeout);
-      if (!res.ok) throw new Error(`FX API HTTP ${res.status}`);
-      const json = (await res.json()) as { USD?: number; IQD?: number };
+      let usdRateToman: number | undefined;
 
-      const results: Record<string, unknown> = {};
-      if (typeof json.USD === 'number') {
-        results.USD = await this.applyRateUpdate({
-          currency: CurrencyCode.USD,
-          newRate: json.USD,
-          source: 'external-api',
-          isAutomated: true,
+      const apiUrl = process.env.FX_API_URL;
+      if (apiUrl) {
+        const res = await fetch(apiUrl, { signal: controller.signal });
+        if (!res.ok) throw new Error(`FX API HTTP ${res.status}`);
+        const json = (await res.json()) as { USD?: number };
+        if (typeof json.USD === 'number') usdRateToman = json.USD;
+      } else {
+        const res = await fetch('https://api.nobitex.ir/v3/orderbook/USDTIRT', {
+          signal: controller.signal,
         });
+        if (res.ok) {
+          const json = (await res.json()) as { lastTradePrice?: string };
+          const rial = Number(json.lastTradePrice);
+          if (Number.isFinite(rial) && rial > 100000) {
+            usdRateToman = Math.round(rial / 10);
+          }
+        }
       }
-      if (typeof json.IQD === 'number') {
-        results.IQD = await this.applyRateUpdate({
-          currency: CurrencyCode.IQD,
-          newRate: json.IQD,
-          source: 'external-api',
-          isAutomated: true,
-        });
+      clearTimeout(timeout);
+
+      if (!usdRateToman) {
+        return { skipped: true, reason: 'نرخ جدیدی از منبع دریافت نشد.' };
       }
-      return { synced: true, results };
+
+      const usdRes = await this.applyRateUpdate({
+        currency: CurrencyCode.USD,
+        newRate: usdRateToman,
+        source: apiUrl ? 'external-api' : 'nobitex-usdt-irt',
+        isAutomated: true,
+      });
+      return { synced: true, results: { USD: usdRes } };
     } finally {
       this.isSyncing = false;
     }

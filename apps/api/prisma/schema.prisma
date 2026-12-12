@@ -691,24 +691,79 @@ model CmsPage {
   @@map("cms_pages")
 }
 
+model BlogCategory {
+  id            String     @id @default(uuid()) @db.Uuid
+  slug          String     @unique @db.VarChar(140)
+  nameFa        String     @map("name_fa") @db.VarChar(140)
+  nameEn        String?    @map("name_en") @db.VarChar(140)
+  descriptionFa String?    @map("description_fa") @db.VarChar(400)
+  sortOrder     Int        @default(0) @map("sort_order")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  posts         BlogPost[]
+
+  @@map("blog_categories")
+}
+
 model BlogPost {
-  id            String    @id @default(uuid()) @db.Uuid
-  slug          String    @unique @db.VarChar(180) // Finglish SEO slug
-  titleFa       String    @map("title_fa") @db.VarChar(220)
-  titleAr       String?   @map("title_ar") @db.VarChar(220)
-  excerptFa     String?   @map("excerpt_fa") @db.VarChar(400)
-  bodyFa        String    @map("body_fa") @db.Text
-  bodyAr        String?   @map("body_ar") @db.Text
-  coverImageUrl String?   @map("cover_image_url") @db.VarChar(500)
-  seoTitleFa    String?   @map("seo_title_fa") @db.VarChar(180)
-  seoDescFa     String?   @map("seo_desc_fa") @db.VarChar(320)
-  isPublished   Boolean   @default(false) @map("is_published")
-  publishedAt   DateTime? @map("published_at") @db.Timestamptz(3)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id               String        @id @default(uuid()) @db.Uuid
+  categoryId       String?       @map("category_id") @db.Uuid
+  slug             String        @unique @db.VarChar(180) // Finglish SEO slug
+  titleFa          String        @map("title_fa") @db.VarChar(220)
+  titleEn          String?       @map("title_en") @db.VarChar(220)
+  titleAr          String?       @map("title_ar") @db.VarChar(220)
+  excerptFa        String?       @map("excerpt_fa") @db.VarChar(400)
+  excerptEn        String?       @map("excerpt_en") @db.VarChar(400)
+  bodyFa           String        @map("body_fa") @db.Text
+  bodyEn           String?       @map("body_en") @db.Text
+  bodyAr           String?       @map("body_ar") @db.Text
+  coverImageUrl    String?       @map("cover_image_url") @db.VarChar(500)
+  coverImageAlt    String?       @map("cover_image_alt") @db.VarChar(220)
+  focusKeyword     String?       @map("focus_keyword") @db.VarChar(140)
+  tags             String[]      @default([])
+  seoTitleFa       String?       @map("seo_title_fa") @db.VarChar(180)
+  seoDescFa        String?       @map("seo_desc_fa") @db.VarChar(320)
+  isPublished      Boolean       @default(false) @map("is_published")
+  publishedAt      DateTime?     @map("published_at") @db.Timestamptz(3)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category         BlogCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@index([isPublished, publishedAt(sort: Desc)])
   @@map("blog_posts")
+}
+
+model SiteSetting {
+  key       String   @id @db.VarChar(80)
+  value     Json     @db.JsonB
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("site_settings")
+}
+
+enum PartnerAppStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model PartnerApplication {
+  id           String           @id @default(uuid()) @db.Uuid
+  userId       String?          @map("user_id") @db.Uuid
+  fullName     String           @map("full_name") @db.VarChar(140)
+  phone        String           @db.VarChar(20)
+  companyName  String?          @map("company_name") @db.VarChar(160)
+  city         String?          @db.VarChar(100)
+  activityType String?          @map("activity_type") @db.VarChar(100)
+  description  String?          @db.Text
+  status       PartnerAppStatus @default(PENDING)
+  adminNote    String?          @map("admin_note") @db.Text
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("partner_applications")
 }
 
 model SupportTicket {

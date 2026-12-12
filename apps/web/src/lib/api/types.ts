@@ -1,4 +1,5 @@
 import type { FxRatesSnapshot } from '@scaniachi/shared';
+import type { SiteSettingsMap } from '@/lib/site-settings';
 
 export interface CategoryDto {
   id: string;
@@ -10,6 +11,7 @@ export interface CategoryDto {
   iconKey?: string | null;
   seoTitleFa?: string | null;
   seoDescFa?: string | null;
+  products?: Array<{ id: string; slug: string; titleFa: string; partNumber: string; stockQty: number }>;
   _count?: { products: number };
 }
 
@@ -71,4 +73,5 @@ export interface BootstrapPayload {
   fx: FxRatesSnapshot & { updatedAt: string };
   categories: CategoryDto[];
   featuredProducts: ProductDto[];
+  siteSettings?: SiteSettingsMap;
 }

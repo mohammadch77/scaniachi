@@ -10,8 +10,22 @@ import {
   WordPressProductEditor,
   type EditableAdminProduct,
 } from '@/components/admin/WordPressProductEditor';
+import { SiteSettingsManager } from '@/components/admin/SiteSettingsManager';
+import { BlogCmsManager, type AdminBlogCategory, type AdminBlogPost } from '@/components/admin/BlogCmsManager';
+import { CooperationManager, type AdminCoopApp } from '@/components/admin/CooperationManager';
+import { DEFAULT_SITE_SETTINGS, type SiteSettingsMap } from '@/lib/site-settings';
 
-type AdminTab = 'overview' | 'products' | 'categories' | 'orders' | 'missing' | 'users' | 'withdrawals';
+type AdminTab =
+  | 'overview'
+  | 'products'
+  | 'categories'
+  | 'blog'
+  | 'cooperation'
+  | 'settings'
+  | 'orders'
+  | 'missing'
+  | 'users'
+  | 'withdrawals';
 
 interface AdminDashboardData {
   kpis: {
@@ -99,10 +113,13 @@ export default function AdminDashboardPage() {
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
 
   const [usdRate, setUsdRate] = useState(String(fx.USD));
-  const [iqdRate, setIqdRate] = useState(String(fx.IQD));
   const [locked, setLocked] = useState(false);
 
   const [categories, setCategories] = useState<AdminCategoryItem[]>(FALLBACK_CATEGORIES);
+  const [siteSettings, setSiteSettings] = useState<SiteSettingsMap>(DEFAULT_SITE_SETTINGS);
+  const [blogCategories, setBlogCategories] = useState<AdminBlogCategory[]>([]);
+  const [blogPosts, setBlogPosts] = useState<AdminBlogPost[]>([]);
+  const [coopApps, setCoopApps] = useState<AdminCoopApp[]>([]);
 
   async function loadAll() {
     try {
@@ -117,7 +134,6 @@ export default function AdminDashboardPage() {
         }
         if (boot.fx) {
           setUsdRate(String(boot.fx.USD));
-          setIqdRate(String(boot.fx.IQD));
         }
       }
       if (dRes.status === 401 || dRes.status === 403) {
@@ -127,13 +143,17 @@ export default function AdminDashboardPage() {
       setAuthed(true);
       setDashboard(await dRes.json());
 
-      const [pRes, cRes, oRes, uRes, mRes, wRes] = await Promise.all([
+      const [pRes, cRes, oRes, uRes, mRes, wRes, sRes, bcRes, bpRes, coRes] = await Promise.all([
         fetch(`${API_BASE}/admin/products`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/categories`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/orders`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/users`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/missing-parts`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/wallet/withdrawals`, { credentials: 'include' }),
+        fetch(`${API_BASE}/admin/settings`, { credentials: 'include' }),
+        fetch(`${API_BASE}/admin/blog/categories`, { credentials: 'include' }),
+        fetch(`${API_BASE}/admin/blog/posts`, { credentials: 'include' }),
+        fetch(`${API_BASE}/admin/cooperation`, { credentials: 'include' }),
       ]);
       if (pRes.ok) setProducts(await pRes.json());
       if (cRes.ok) setCategories(await cRes.json());
@@ -141,6 +161,10 @@ export default function AdminDashboardPage() {
       if (uRes.ok) setUsers(await uRes.json());
       if (mRes.ok) setMissingParts(await mRes.json());
       if (wRes.ok) setWithdrawals(await wRes.json());
+      if (sRes.ok) setSiteSettings(await sRes.json());
+      if (bcRes.ok) setBlogCategories(await bcRes.json());
+      if (bpRes.ok) setBlogPosts(await bpRes.json());
+      if (coRes.ok) setCoopApps(await coRes.json());
     } catch {
       setAuthed(false);
     }
@@ -333,13 +357,16 @@ export default function AdminDashboardPage() {
         {/* Navigation Tabs */}
         <div className="mb-6 flex flex-wrap gap-2">
           {[
-            { id: 'overview', label: 'داشبورد و نرخ ارز' },
+            { id: 'overview', label: 'داشبورد و نرخ دلار' },
             { id: 'products', label: `محصولات و رسانه (${products.length})` },
             { id: 'categories', label: `دسته‌بندی‌ها (${categories.length})` },
-            { id: 'orders', label: `سفارش‌ها و بارنامه (${orders.length})` },
+            { id: 'blog', label: `وبلاگ (${blogPosts.length})` },
+            { id: 'cooperation', label: `همکاری در فروش (${coopApps.length})` },
+            { id: 'settings', label: 'بنرها، شماره‌ها و صفحات' },
+            { id: 'orders', label: `سفارش‌ها (${orders.length})` },
             { id: 'missing', label: `قطعات ناموجود (${missingParts.length})` },
-            { id: 'users', label: `مشتریان و همکاران (${users.length})` },
-            { id: 'withdrawals', label: `برداشت کیف پول (${withdrawals.length})` },
+            { id: 'users', label: `کاربران (${users.length})` },
+            { id: 'withdrawals', label: `برداشت (${withdrawals.length})` },
           ].map((t) => (
             <button
               key={t.id}
@@ -380,21 +407,28 @@ export default function AdminDashboardPage() {
 
             <div className={`rounded-hero border p-5 shadow-soft ${dark ? 'border-slate-800 bg-slate-900' : 'border-blue-200 bg-scania-ice'}`}>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-black">💱 کنترل نرخ ارز خودکار (دلار و دینار عراق) + محافظ جهش ۱۵٪</h2>
+                <h2 className="text-sm font-black">💱 کنترل نرخ لحظه‌ای دلار (همگام‌سازی خودکار هر ۱ ساعت + محافظ جهش ۱۵٪)</h2>
                 <label className="inline-flex items-center gap-2 text-xs font-bold">
                   <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} />
                   قفل دستی نرخ
                 </label>
               </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="flex gap-2">
-                  <input type="number" value={usdRate} onChange={(e) => setUsdRate(e.target.value)} className="flex-1 rounded-xl border border-line bg-white px-3 py-2 font-mono text-sm text-ink" />
-                  <button type="button" onClick={() => updateRate('USD', usdRate)} className="rounded-xl bg-scania-blue px-4 py-2 text-xs font-extrabold text-white">به‌روزرسانی دلار</button>
-                </div>
-                <div className="flex gap-2">
-                  <input type="number" value={iqdRate} onChange={(e) => setIqdRate(e.target.value)} className="flex-1 rounded-xl border border-line bg-white px-3 py-2 font-mono text-sm text-ink" />
-                  <button type="button" onClick={() => updateRate('IQD', iqdRate)} className="rounded-xl bg-scania-navy px-4 py-2 text-xs font-extrabold text-white">به‌روزرسانی دینار</button>
-                </div>
+              <div className="flex flex-wrap gap-2">
+                <input type="number" value={usdRate} onChange={(e) => setUsdRate(e.target.value)} className="flex-1 rounded-xl border border-line bg-white px-3 py-2 font-mono text-sm text-ink" />
+                <button type="button" onClick={() => updateRate('USD', usdRate)} className="rounded-xl bg-scania-blue px-5 py-2 text-xs font-extrabold text-white">به‌روزرسانی دستی دلار</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch(`${API_BASE}/admin/fx/sync`, { method: 'POST', credentials: 'include' });
+                    if (res.ok) {
+                      showToast('نرخ لحظه‌ای دلار از منبع آنلاین دریافت و همگام‌سازی شد.');
+                      loadAll();
+                    }
+                  }}
+                  className="rounded-xl bg-scania-navy px-5 py-2 text-xs font-extrabold text-white"
+                >
+                  دریافت آنی نرخ دلار
+                </button>
               </div>
             </div>
           </div>
@@ -510,6 +544,37 @@ export default function AdminDashboardPage() {
             categories={categories}
             cardCls={cardCls}
             onChanged={loadAll}
+            showToast={showToast}
+          />
+        )}
+
+        {/* TAB 2.6: BLOG CMS */}
+        {tab === 'blog' && (
+          <BlogCmsManager
+            blogCategories={blogCategories}
+            blogPosts={blogPosts}
+            cardCls={cardCls}
+            onChanged={loadAll}
+            showToast={showToast}
+          />
+        )}
+
+        {/* TAB 2.7: COOPERATION APPLICATIONS */}
+        {tab === 'cooperation' && (
+          <CooperationManager
+            apps={coopApps}
+            cardCls={cardCls}
+            onChanged={loadAll}
+            showToast={showToast}
+          />
+        )}
+
+        {/* TAB 2.8: SITE SETTINGS (PHONES, HERO, DISCOUNTS, SOCIAL, ABOUT/CONTACT) */}
+        {tab === 'settings' && (
+          <SiteSettingsManager
+            initialSettings={siteSettings}
+            cardCls={cardCls}
+            onSaved={loadAll}
             showToast={showToast}
           />
         )}

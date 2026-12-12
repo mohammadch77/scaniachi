@@ -24,7 +24,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
       ? Math.round(((product.compareAtPriceToman - product.priceToman) / product.compareAtPriceToman) * 100)
       : 0;
 
-  const title = locale === 'ar' && product.titleAr ? product.titleAr : product.titleFa;
+  const title = product.titleFa;
   const primaryMedia = product.media?.find((m) => m.type === 'IMAGE' && m.isPrimary) || product.media?.find((m) => m.type === 'IMAGE');
 
   return (

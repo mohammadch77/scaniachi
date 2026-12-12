@@ -1,5 +1,5 @@
 export type CurrencyCode = 'IRT' | 'USD' | 'IQD';
-export type LocaleCode = 'fa' | 'ar';
+export type LocaleCode = 'fa' | 'en';
 
 export interface FxRatesSnapshot {
   USD: number; // Toman per 1 USD
@@ -37,27 +37,23 @@ export function formatMoney(
     const usd = rates.USD > 0 ? Math.round((numeric / rates.USD) * 100) / 100 : 0;
     return `$${usd.toLocaleString('en-US')}`;
   }
-  if (currency === 'IQD') {
-    const iqd = rates.IQD > 0 ? Math.round(numeric / rates.IQD) : 0;
-    return `${iqd.toLocaleString('en-US')} ${locale === 'ar' ? 'د.ع' : 'دینار'}`;
-  }
-  const formatted = Math.round(numeric).toLocaleString(locale === 'ar' ? 'ar-IQ' : 'fa-IR');
-  return `${formatted} ${locale === 'ar' ? 'تومان' : 'تومان'}`;
+  const formatted = Math.round(numeric).toLocaleString(locale === 'en' ? 'en-US' : 'fa-IR');
+  return `${formatted} ${locale === 'en' ? 'Toman' : 'تومان'}`;
 }
 
 export const SITE_BRAND = {
   nameFa: 'اسکانیاچی',
-  nameAr: 'سكانيا تشي',
   nameEn: 'ScaniaChi',
   taglineFa: 'فروشگاه تخصصی قطعات استوک اصلی اسکانیا',
-  taglineAr: 'المتجر المتخصص لقطع غيار سكانيا الأصلية المستعملة',
+  taglineEn: 'Genuine European Used Scania Truck Parts Store',
   phones: [
-    { labelFa: 'جوادزاده', labelAr: 'جوادزاده', number: '09153441442' },
-    { labelFa: 'همایونفر', labelAr: 'همايونفر', number: '09153528042' },
+    { labelFa: 'جوادزاده', labelEn: 'Javadzadeh', number: '09153441442' },
+    { labelFa: 'همایونفر', labelEn: 'Homayounfar', number: '09153528042' },
   ],
   telegramUrl: 'https://t.me/scaniachi',
   telegramHandle: 't.me/scaniachi',
   instagramUrl: 'https://instagram.com/scania.chi',
   instagramHandle: '@scania.chi',
   developerCredit: 'سن استدیو (scenestudio.ir)',
+  developerCreditEn: 'Scene Studio (scenestudio.ir)',
 } as const;

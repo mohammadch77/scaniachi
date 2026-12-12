@@ -15,7 +15,7 @@ export function ProductDetailClient({ product }: { product: ProductDto }) {
   const [detailTab, setDetailTab] = useState<'specs' | 'desc' | 'faqs' | 'reviews'>('specs');
   const [qty, setQty] = useState(1);
 
-  const title = locale === 'ar' && product.titleAr ? product.titleAr : product.titleFa;
+  const title = product.titleFa;
   const discountPct =
     product.compareAtPriceToman && product.compareAtPriceToman > product.priceToman
       ? Math.round(((product.compareAtPriceToman - product.priceToman) / product.compareAtPriceToman) * 100)
