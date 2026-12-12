@@ -1,13 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { BannerSlot, DiscountType, MediaType, OrderStatus, PartCondition } from '@prisma/client';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BannerSlot, DiscountType, MediaType, OrderStatus, PartCondition, Prisma } from '@prisma/client';
 import { toFinglishSlug } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { SmsService } from '../sms/sms.service';
 import {
+  AdminCreateCategoryDto,
   AdminCreateProductDto,
+  AdminUpdateCategoryDto,
   AdminUpdateMissingPartDto,
   AdminUpdateOrderDto,
+  AdminUpdateProductDto,
   AdminUpdateUserPartnerDto,
 } from './admin.dto';
 
@@ -74,7 +77,8 @@ export class AdminService {
 
   async createProduct(adminId: string, dto: AdminCreateProductDto) {
     const slug = dto.slug?.trim() || toFinglishSlug(dto.titleFa, dto.partNumber);
-    const sku = `SC-${dto.partNumber.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
+    const cleanPn = dto.partNumber.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const sku = `SC-${cleanPn || Date.now()}`;
 
     const product = await this.prisma.product.create({
       data: {
@@ -84,10 +88,17 @@ export class AdminService {
         partNumber: dto.partNumber.trim(),
         titleFa: dto.titleFa.trim(),
         titleAr: dto.titleAr?.trim() || null,
+        shortDescFa: dto.shortDescFa?.trim() || null,
         descriptionFa: dto.descriptionFa.trim(),
         descriptionAr: dto.descriptionAr?.trim() || null,
         condition: dto.condition ?? PartCondition.GENUINE_USED_EU,
+        warrantyFa: dto.warrantyFa?.trim() || '۴۸ ساعت مهلت تست فنی و تضمین اصالت',
         compatibleModels: dto.compatibleModels ?? [],
+        tags: dto.tags ?? [],
+        faqsJson: dto.faqsJson ? (dto.faqsJson as unknown as Prisma.InputJsonValue) : undefined,
+        focusKeyword: dto.focusKeyword?.trim() || null,
+        seoTitleFa: dto.seoTitleFa?.trim() || `خرید ${dto.titleFa.trim()} کد ${dto.partNumber.trim()} | اسکانیاچی`,
+        seoDescFa: dto.seoDescFa?.trim() || dto.shortDescFa?.trim() || null,
         pricingCurrency: dto.pricingCurrency,
         basePriceAmount: dto.basePriceAmount,
         priceToman: BigInt(dto.priceToman),
@@ -96,8 +107,26 @@ export class AdminService {
         stockQty: dto.stockQty,
         isFeatured: dto.isFeatured ?? false,
         hasVideo: dto.hasVideo ?? false,
-        seoTitleFa: `خرید ${dto.titleFa.trim()} کد ${dto.partNumber.trim()} | اسکانیاچی`,
         publishedAt: new Date(),
+        ...(dto.featuredImageUrl?.trim()
+          ? {
+              media: {
+                create: {
+                  type: MediaType.IMAGE,
+                  url: dto.featuredImageUrl.trim(),
+                  altFa: dto.featuredImageAlt?.trim() || dto.titleFa.trim(),
+                  mimeType: 'image/png',
+                  sizeBytes: 0,
+                  isPrimary: true,
+                  sortOrder: 0,
+                },
+              },
+            }
+          : {}),
+      },
+      include: {
+        category: { select: { id: true, nameFa: true, slug: true } },
+        media: { orderBy: { sortOrder: 'asc' } },
       },
     });
 
@@ -254,42 +283,89 @@ export class AdminService {
     });
   }
 
-  async updateProduct(
-    adminId: string,
-    id: string,
-    patch: {
-      priceToman?: number;
-      partnerPriceToman?: number | null;
-      stockQty?: number;
-      isActive?: boolean;
-      isFeatured?: boolean;
-      titleFa?: string;
-    },
-  ) {
+  async updateProduct(adminId: string, id: string, patch: AdminUpdateProductDto) {
     const updated = await this.prisma.product.update({
       where: { id },
       data: {
+        ...(patch.categoryId !== undefined ? { categoryId: patch.categoryId } : {}),
+        ...(patch.partNumber !== undefined ? { partNumber: patch.partNumber.trim() } : {}),
+        ...(patch.titleFa !== undefined ? { titleFa: patch.titleFa.trim() } : {}),
+        ...(patch.slug !== undefined ? { slug: patch.slug.trim() } : {}),
+        ...(patch.shortDescFa !== undefined ? { shortDescFa: patch.shortDescFa?.trim() || null } : {}),
+        ...(patch.descriptionFa !== undefined ? { descriptionFa: patch.descriptionFa.trim() } : {}),
+        ...(patch.condition !== undefined ? { condition: patch.condition } : {}),
+        ...(patch.warrantyFa !== undefined ? { warrantyFa: patch.warrantyFa?.trim() || null } : {}),
+        ...(patch.compatibleModels !== undefined ? { compatibleModels: patch.compatibleModels } : {}),
+        ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
+        ...(patch.faqsJson !== undefined
+          ? { faqsJson: patch.faqsJson as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(patch.focusKeyword !== undefined ? { focusKeyword: patch.focusKeyword?.trim() || null } : {}),
+        ...(patch.seoTitleFa !== undefined ? { seoTitleFa: patch.seoTitleFa?.trim() || null } : {}),
+        ...(patch.seoDescFa !== undefined ? { seoDescFa: patch.seoDescFa?.trim() || null } : {}),
         ...(patch.priceToman !== undefined ? { priceToman: BigInt(patch.priceToman) } : {}),
+        ...(patch.compareAtPriceToman !== undefined
+          ? {
+              compareAtPriceToman:
+                patch.compareAtPriceToman === null ? null : BigInt(patch.compareAtPriceToman),
+            }
+          : {}),
         ...(patch.partnerPriceToman !== undefined
           ? { partnerPriceToman: patch.partnerPriceToman === null ? null : BigInt(patch.partnerPriceToman) }
           : {}),
         ...(patch.stockQty !== undefined ? { stockQty: patch.stockQty } : {}),
         ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
         ...(patch.isFeatured !== undefined ? { isFeatured: patch.isFeatured } : {}),
-        ...(patch.titleFa !== undefined ? { titleFa: patch.titleFa.trim() } : {}),
+        ...(patch.hasVideo !== undefined ? { hasVideo: patch.hasVideo } : {}),
+      },
+      include: {
+        category: { select: { id: true, nameFa: true, slug: true } },
+        media: { orderBy: { sortOrder: 'asc' } },
       },
     });
     await this.prisma.auditLog.create({
-      data: { actorUserId: adminId, action: 'PRODUCT_UPDATE', entityType: 'Product', entityId: id, afterJson: patch },
+      data: {
+        actorUserId: adminId,
+        action: 'PRODUCT_UPDATE',
+        entityType: 'Product',
+        entityId: id,
+        afterJson: { titleFa: updated.titleFa, slug: updated.slug, stockQty: updated.stockQty },
+      },
     });
     return updated;
+  }
+
+  async deleteProduct(adminId: string, id: string) {
+    const existing = await this.prisma.product.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('محصول یافت نشد.');
+    await this.prisma.product.update({
+      where: { id },
+      data: { deletedAt: new Date(), isActive: false },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'PRODUCT_DELETE', entityType: 'Product', entityId: id },
+    });
+    return { deleted: true };
   }
 
   async attachProductMedia(
     adminId: string,
     productId: string,
-    media: { url: string; type: MediaType; mimeType: string; sizeBytes: number; altFa?: string },
+    media: {
+      url: string;
+      type: MediaType;
+      mimeType: string;
+      sizeBytes: number;
+      altFa?: string;
+      isPrimary?: boolean;
+    },
   ) {
+    if (media.isPrimary) {
+      await this.prisma.productMedia.updateMany({
+        where: { productId, type: MediaType.IMAGE },
+        data: { isPrimary: false },
+      });
+    }
     const created = await this.prisma.productMedia.create({
       data: {
         productId,
@@ -298,15 +374,87 @@ export class AdminService {
         mimeType: media.mimeType,
         sizeBytes: media.sizeBytes,
         altFa: media.altFa || null,
+        isPrimary: media.isPrimary ?? false,
       },
     });
     if (media.type === MediaType.VIDEO) {
       await this.prisma.product.update({ where: { id: productId }, data: { hasVideo: true } });
     }
     await this.prisma.auditLog.create({
-      data: { actorUserId: adminId, action: 'PRODUCT_MEDIA_ADD', entityType: 'Product', entityId: productId, afterJson: { url: media.url, type: media.type } },
+      data: {
+        actorUserId: adminId,
+        action: 'PRODUCT_MEDIA_ADD',
+        entityType: 'Product',
+        entityId: productId,
+        afterJson: { url: media.url, type: media.type, isPrimary: media.isPrimary ?? false },
+      },
     });
     return created;
+  }
+
+  async deleteProductMedia(adminId: string, mediaId: string) {
+    const existing = await this.prisma.productMedia.findUnique({ where: { id: mediaId } });
+    if (!existing) throw new NotFoundException('فایل رسانه یافت نشد.');
+    await this.prisma.productMedia.delete({ where: { id: mediaId } });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'PRODUCT_MEDIA_DELETE', entityType: 'ProductMedia', entityId: mediaId },
+    });
+    return { deleted: true };
+  }
+
+  async listCategories() {
+    return this.prisma.category.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { nameFa: 'asc' }],
+      include: { _count: { select: { products: { where: { deletedAt: null } } } } },
+    });
+  }
+
+  async createCategory(adminId: string, dto: AdminCreateCategoryDto) {
+    const slug = dto.slug?.trim() || toFinglishSlug(dto.nameFa);
+    const cat = await this.prisma.category.create({
+      data: {
+        nameFa: dto.nameFa.trim(),
+        nameAr: dto.nameAr?.trim() || null,
+        slug,
+        descriptionFa: dto.descriptionFa?.trim() || null,
+        iconKey: dto.iconKey?.trim() || 'package',
+        sortOrder: dto.sortOrder ?? 10,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'CATEGORY_CREATE', entityType: 'Category', entityId: cat.id },
+    });
+    return cat;
+  }
+
+  async updateCategory(adminId: string, id: string, dto: AdminUpdateCategoryDto) {
+    const cat = await this.prisma.category.update({
+      where: { id },
+      data: {
+        ...(dto.nameFa !== undefined ? { nameFa: dto.nameFa.trim() } : {}),
+        ...(dto.slug !== undefined ? { slug: dto.slug.trim() } : {}),
+        ...(dto.descriptionFa !== undefined ? { descriptionFa: dto.descriptionFa?.trim() || null } : {}),
+        ...(dto.iconKey !== undefined ? { iconKey: dto.iconKey?.trim() || 'package' } : {}),
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'CATEGORY_UPDATE', entityType: 'Category', entityId: id },
+    });
+    return cat;
+  }
+
+  async deleteCategory(adminId: string, id: string) {
+    const count = await this.prisma.product.count({ where: { categoryId: id, deletedAt: null } });
+    if (count > 0) {
+      throw new BadRequestException('این دسته‌بندی دارای محصول فعال است. ابتدا محصولات آن را به دسته‌ی دیگر منتقل کنید.');
+    }
+    await this.prisma.category.delete({ where: { id } });
+    await this.prisma.auditLog.create({
+      data: { actorUserId: adminId, action: 'CATEGORY_DELETE', entityType: 'Category', entityId: id },
+    });
+    return { deleted: true };
   }
 
   async listBanners() {

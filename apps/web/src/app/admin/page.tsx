@@ -5,8 +5,13 @@ import { toFinglishSlug } from '@scaniachi/shared';
 import { AppIcon } from '@/components/icons';
 import { API_BASE, FALLBACK_CATEGORIES } from '@/lib/api/client';
 import { useStore } from '@/context/store-context';
+import { CategoryManager, type AdminCategoryItem } from '@/components/admin/CategoryManager';
+import {
+  WordPressProductEditor,
+  type EditableAdminProduct,
+} from '@/components/admin/WordPressProductEditor';
 
-type AdminTab = 'overview' | 'products' | 'orders' | 'missing' | 'users' | 'withdrawals';
+type AdminTab = 'overview' | 'products' | 'categories' | 'orders' | 'missing' | 'users' | 'withdrawals';
 
 interface AdminDashboardData {
   kpis: {
@@ -86,7 +91,8 @@ export default function AdminDashboardPage() {
   const [loginForm, setLoginForm] = useState({ phone: '09153441442', password: '' });
 
   const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
-  const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [products, setProducts] = useState<EditableAdminProduct[]>([]);
+  const [editingProduct, setEditingProduct] = useState<EditableAdminProduct | null>(null);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [missingParts, setMissingParts] = useState<AdminMissingPart[]>([]);
@@ -96,18 +102,7 @@ export default function AdminDashboardPage() {
   const [iqdRate, setIqdRate] = useState(String(fx.IQD));
   const [locked, setLocked] = useState(false);
 
-  const [newProd, setNewProd] = useState({
-    categoryId: '',
-    titleFa: '',
-    partNumber: '',
-    pricingCurrency: 'USD',
-    basePriceAmount: '150',
-    priceToman: '10280000',
-    partnerPriceToman: '9200000',
-    stockQty: '3',
-    descriptionFa: '',
-  });
-  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
+  const [categories, setCategories] = useState<AdminCategoryItem[]>(FALLBACK_CATEGORIES);
 
   async function loadAll() {
     try {
@@ -119,7 +114,6 @@ export default function AdminDashboardPage() {
         const boot = await bootRes.json();
         if (boot.categories?.length) {
           setCategories(boot.categories);
-          setNewProd((prev) => ({ ...prev, categoryId: prev.categoryId || boot.categories[0].id }));
         }
         if (boot.fx) {
           setUsdRate(String(boot.fx.USD));
@@ -133,14 +127,16 @@ export default function AdminDashboardPage() {
       setAuthed(true);
       setDashboard(await dRes.json());
 
-      const [pRes, oRes, uRes, mRes, wRes] = await Promise.all([
+      const [pRes, cRes, oRes, uRes, mRes, wRes] = await Promise.all([
         fetch(`${API_BASE}/admin/products`, { credentials: 'include' }),
+        fetch(`${API_BASE}/admin/categories`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/orders`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/users`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/missing-parts`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/wallet/withdrawals`, { credentials: 'include' }),
       ]);
       if (pRes.ok) setProducts(await pRes.json());
+      if (cRes.ok) setCategories(await cRes.json());
       if (oRes.ok) setOrders(await oRes.json());
       if (uRes.ok) setUsers(await uRes.json());
       if (mRes.ok) setMissingParts(await mRes.json());
@@ -192,33 +188,16 @@ export default function AdminDashboardPage() {
     }
   }
 
-  async function handleCreateProduct(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await fetch(`${API_BASE}/admin/products`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+  async function handleDeleteProduct(p: EditableAdminProduct) {
+    const res = await fetch(`${API_BASE}/admin/products/${p.id}`, {
+      method: 'DELETE',
       credentials: 'include',
-      body: JSON.stringify({
-        categoryId: newProd.categoryId || categories[0]?.id,
-        titleFa: newProd.titleFa,
-        partNumber: newProd.partNumber,
-        pricingCurrency: newProd.pricingCurrency,
-        basePriceAmount: Number(newProd.basePriceAmount),
-        priceToman: Number(newProd.priceToman),
-        partnerPriceToman: newProd.partnerPriceToman ? Number(newProd.partnerPriceToman) : undefined,
-        stockQty: Number(newProd.stockQty),
-        descriptionFa: newProd.descriptionFa,
-        isFeatured: true,
-      }),
     });
-    const data = await res.json();
-    if (!res.ok) {
-      showToast(Array.isArray(data.message) ? data.message[0] : data.message);
-      return;
+    if (res.ok) {
+      showToast(`محصول «${p.titleFa}» حذف شد.`);
+      if (editingProduct?.id === p.id) setEditingProduct(null);
+      loadAll();
     }
-    showToast(`قطعه «${data.titleFa}» با لینک /product/${data.slug} ثبت شد!`);
-    setNewProd({ ...newProd, titleFa: '', partNumber: '', descriptionFa: '' });
-    loadAll();
   }
 
   async function handleUploadMedia(productId: string, file: File) {
@@ -323,7 +302,6 @@ export default function AdminDashboardPage() {
   }
 
   const cardCls = dark ? 'border-slate-800 bg-slate-900' : 'border-line bg-white';
-  const slugPreview = newProd.titleFa ? toFinglishSlug(newProd.titleFa, newProd.partNumber) : 'felt-farman-scania-1859661';
 
   return (
     <div className={`min-h-[85vh] py-7 transition-colors ${dark ? 'bg-slate-950 text-slate-100' : 'bg-surface-canvas text-ink'}`}>
@@ -357,6 +335,7 @@ export default function AdminDashboardPage() {
           {[
             { id: 'overview', label: 'داشبورد و نرخ ارز' },
             { id: 'products', label: `محصولات و رسانه (${products.length})` },
+            { id: 'categories', label: `دسته‌بندی‌ها (${categories.length})` },
             { id: 'orders', label: `سفارش‌ها و بارنامه (${orders.length})` },
             { id: 'missing', label: `قطعات ناموجود (${missingParts.length})` },
             { id: 'users', label: `مشتریان و همکاران (${users.length})` },
@@ -421,67 +400,118 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 2: PRODUCTS + MULTI-IMAGE/VIDEO UPLOAD */}
+        {/* TAB 2: WORDPRESS-STYLE PRODUCTS + MEDIA */}
         {tab === 'products' && (
           <div className="space-y-6">
-            <form onSubmit={handleCreateProduct} className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
-              <h2 className="mb-3 text-sm font-black">افزودن قطعه‌ی جدید (تولید خودکار اسلاگ فینگلیش)</h2>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <select value={newProd.categoryId} onChange={(e) => setNewProd({ ...newProd, categoryId: e.target.value })} className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink">
-                  {categories.map((c) => <option key={c.id} value={c.id}>{c.nameFa}</option>)}
-                </select>
-                <input required placeholder="عنوان فارسی قطعه" value={newProd.titleFa} onChange={(e) => setNewProd({ ...newProd, titleFa: e.target.value })} className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink" />
-                <input required dir="ltr" placeholder="OEM Part Number (1859661)" value={newProd.partNumber} onChange={(e) => setNewProd({ ...newProd, partNumber: e.target.value })} className="rounded-xl border border-line bg-white px-3 py-2 text-left font-mono text-xs text-ink" />
-                <input required type="number" placeholder="قیمت تومانی" value={newProd.priceToman} onChange={(e) => setNewProd({ ...newProd, priceToman: e.target.value })} className="rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs text-ink" />
-                <input type="number" placeholder="قیمت همکاری (اختیاری)" value={newProd.partnerPriceToman} onChange={(e) => setNewProd({ ...newProd, partnerPriceToman: e.target.value })} className="rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs text-ink" />
-                <input required type="number" placeholder="موجودی انبار" value={newProd.stockQty} onChange={(e) => setNewProd({ ...newProd, stockQty: e.target.value })} className="rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs text-ink" />
-                <textarea required rows={2} placeholder="توضیحات فنی کامل قطعه..." value={newProd.descriptionFa} onChange={(e) => setNewProd({ ...newProd, descriptionFa: e.target.value })} className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink sm:col-span-3" />
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-scania-blue">لینک فینگلیش: <strong className="font-mono" dir="ltr">/product/{slugPreview}</strong></span>
-                <button type="submit" className="rounded-full bg-scania-blue px-6 py-2 text-xs font-extrabold text-white">ثبت قطعه در دیتابیس</button>
-              </div>
-            </form>
+            <WordPressProductEditor
+              categories={categories}
+              editingProduct={editingProduct}
+              cardCls={cardCls}
+              onSaved={loadAll}
+              onCancelEdit={() => setEditingProduct(null)}
+              showToast={showToast}
+            />
 
             <div className={`overflow-x-auto rounded-hero border p-4 shadow-soft ${cardCls}`}>
               <table className="w-full text-right text-xs">
                 <thead>
                   <tr className="border-b border-line text-ink-muted">
-                    <th className="p-2.5">قطعه</th>
+                    <th className="p-2.5">تصویر و نام محصول</th>
+                    <th className="p-2.5">دسته</th>
                     <th className="p-2.5">کد فنی</th>
                     <th className="p-2.5">قیمت (تومان)</th>
                     <th className="p-2.5">موجودی</th>
-                    <th className="p-2.5">آپلود عکس / ویدیو</th>
+                    <th className="p-2.5">رسانه</th>
+                    <th className="p-2.5">عملیات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {products.map((p) => (
-                    <tr key={p.id}>
-                      <td className="p-2.5 font-bold">{p.titleFa}<div className="font-mono text-[10px] text-ink-muted">/{p.slug}</div></td>
-                      <td className="p-2.5 font-mono font-bold text-scania-blue">{p.partNumber}</td>
-                      <td className="p-2.5 font-bold tabular-nums">{p.priceToman.toLocaleString('fa-IR')}</td>
-                      <td className="p-2.5">{p.stockQty}</td>
-                      <td className="p-2.5">
-                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-scania-ice px-3 py-1 text-[11px] font-bold text-scania-blue hover:bg-scania-blue hover:text-white">
-                          <AppIcon name="video" size={12} />
-                          آپلود ({p.media?.length ?? 0})
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (f) handleUploadMedia(p.id, f);
-                            }}
-                          />
-                        </label>
-                      </td>
-                    </tr>
-                  ))}
+                  {products.map((p) => {
+                    const thumb = p.media?.find((m) => m.type === 'IMAGE')?.url;
+                    return (
+                      <tr key={p.id}>
+                        <td className="p-2.5">
+                          <div className="flex items-center gap-2.5">
+                            {thumb && (
+                              <img
+                                src={thumb}
+                                alt={p.titleFa}
+                                className="h-10 w-10 shrink-0 rounded-lg border border-blue-200 bg-scania-ice object-contain p-0.5"
+                              />
+                            )}
+                            <div>
+                              <strong className="block font-bold">{p.titleFa}</strong>
+                              <div className="font-mono text-[10px] text-ink-muted" dir="ltr">
+                                /product/{p.slug}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="p-2.5 text-ink-muted">{p.category?.nameFa || '—'}</td>
+                        <td className="p-2.5 font-mono font-bold text-scania-blue">{p.partNumber}</td>
+                        <td className="p-2.5 font-bold tabular-nums">{p.priceToman.toLocaleString('fa-IR')}</td>
+                        <td className="p-2.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              p.stockQty > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-scania-red'
+                            }`}
+                          >
+                            {p.stockQty > 0 ? `${p.stockQty} عدد` : 'ناموجود'}
+                          </span>
+                        </td>
+                        <td className="p-2.5">
+                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-scania-ice px-3 py-1 text-[11px] font-bold text-scania-blue hover:bg-scania-blue hover:text-white">
+                            <AppIcon name="video" size={12} />
+                            +{p.media?.length ?? 0}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleUploadMedia(p.id, f);
+                              }}
+                            />
+                          </label>
+                        </td>
+                        <td className="p-2.5">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingProduct(p);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="rounded-lg border border-blue-200 bg-scania-ice px-2.5 py-1 text-[11px] font-bold text-scania-blue hover:bg-scania-blue hover:text-white"
+                            >
+                              ویرایش
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProduct(p)}
+                              className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-scania-red hover:bg-scania-red hover:text-white"
+                            >
+                              حذف
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
+        )}
+
+        {/* TAB 2.5: CATEGORIES */}
+        {tab === 'categories' && (
+          <CategoryManager
+            categories={categories}
+            cardCls={cardCls}
+            onChanged={loadAll}
+            showToast={showToast}
+          />
         )}
 
         {/* TAB 3: ORDERS */}

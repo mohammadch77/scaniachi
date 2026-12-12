@@ -2,9 +2,12 @@ import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Query, UseGu
 import { BannerSlot, DiscountType, MediaType, OrderStatus, UserRole } from '@prisma/client';
 import { AdminService } from './admin.service';
 import {
+  AdminCreateCategoryDto,
   AdminCreateProductDto,
+  AdminUpdateCategoryDto,
   AdminUpdateMissingPartDto,
   AdminUpdateOrderDto,
+  AdminUpdateProductDto,
   AdminUpdateUserPartnerDto,
 } from './admin.dto';
 import {
@@ -40,26 +43,60 @@ export class AdminController {
   updateProduct(
     @CurrentUser() user: AuthUserPayload,
     @Param('id') id: string,
-    @Body()
-    body: {
-      priceToman?: number;
-      partnerPriceToman?: number | null;
-      stockQty?: number;
-      isActive?: boolean;
-      isFeatured?: boolean;
-      titleFa?: string;
-    },
+    @Body() body: AdminUpdateProductDto,
   ) {
     return this.admin.updateProduct(user.sub, id, body);
+  }
+
+  @Delete('products/:id')
+  deleteProduct(@CurrentUser() user: AuthUserPayload, @Param('id') id: string) {
+    return this.admin.deleteProduct(user.sub, id);
   }
 
   @Post('products/:id/media')
   attachMedia(
     @CurrentUser() user: AuthUserPayload,
     @Param('id') id: string,
-    @Body() body: { url: string; type: MediaType; mimeType: string; sizeBytes: number; altFa?: string },
+    @Body()
+    body: {
+      url: string;
+      type: MediaType;
+      mimeType: string;
+      sizeBytes: number;
+      altFa?: string;
+      isPrimary?: boolean;
+    },
   ) {
     return this.admin.attachProductMedia(user.sub, id, body);
+  }
+
+  @Delete('media/:mediaId')
+  deleteMedia(@CurrentUser() user: AuthUserPayload, @Param('mediaId') mediaId: string) {
+    return this.admin.deleteProductMedia(user.sub, mediaId);
+  }
+
+  @Get('categories')
+  categories() {
+    return this.admin.listCategories();
+  }
+
+  @Post('categories')
+  createCategory(@CurrentUser() user: AuthUserPayload, @Body() dto: AdminCreateCategoryDto) {
+    return this.admin.createCategory(user.sub, dto);
+  }
+
+  @Patch('categories/:id')
+  updateCategory(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() dto: AdminUpdateCategoryDto,
+  ) {
+    return this.admin.updateCategory(user.sub, id, dto);
+  }
+
+  @Delete('categories/:id')
+  deleteCategory(@CurrentUser() user: AuthUserPayload, @Param('id') id: string) {
+    return this.admin.deleteCategory(user.sub, id);
   }
 
   @Get('banners')

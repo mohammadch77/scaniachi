@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { formatMoney } from '@scaniachi/shared';
 import { AppIcon, type IconName } from '@/components/icons';
+import { BrandedProductImage } from '@/components/store/BrandedProductImage';
 import { useStore } from '@/context/store-context';
 import type { ProductDto } from '@/lib/api/types';
 
@@ -24,15 +25,12 @@ export function ProductCard({ product }: { product: ProductDto }) {
       : 0;
 
   const title = locale === 'ar' && product.titleAr ? product.titleAr : product.titleFa;
-  const primaryImg = product.media?.find((m) => m.type === 'IMAGE')?.url;
+  const primaryMedia = product.media?.find((m) => m.type === 'IMAGE' && m.isPrimary) || product.media?.find((m) => m.type === 'IMAGE');
 
   return (
     <article className="group flex flex-col justify-between rounded-card border border-line bg-white p-3 shadow-soft transition hover:-translate-y-0.5 hover:border-scania-blue hover:shadow-card">
       <div>
-        <Link
-          href={`/product/${product.slug}`}
-          className="relative mb-3 flex h-44 items-center justify-center overflow-hidden rounded-xl bg-surface-canvas"
-        >
+        <Link href={`/product/${product.slug}`} className="relative mb-3 block">
           <div className="absolute left-2 right-2 top-2 z-10 flex items-start justify-between">
             {discountPct > 0 ? (
               <span className="rounded-full bg-scania-red px-2.5 py-0.5 text-[11px] font-black text-white">
@@ -48,25 +46,16 @@ export function ProductCard({ product }: { product: ProductDto }) {
             )}
           </div>
 
-          {primaryImg ? (
-            <img
-              src={primaryImg}
-              alt={`${product.titleFa} - کد فنی ${product.partNumber}`}
-              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-            />
-          ) : (
-            <div className="flex flex-col items-center gap-2 text-scania-navy">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-line bg-white shadow-soft">
-                <AppIcon name={pickIcon(product.category?.slug)} size={30} className="text-scania-blue" />
-              </div>
-              <span className="rounded-md border border-line-strong bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-scania-navy">
-                OEM {product.partNumber}
-              </span>
-            </div>
-          )}
+          <BrandedProductImage
+            src={primaryMedia?.url}
+            alt={primaryMedia?.altFa || `${product.titleFa} - کد فنی ${product.partNumber}`}
+            partNumber={product.partNumber}
+            fallbackIcon={pickIcon(product.category?.slug)}
+            size="card"
+          />
 
           {product.hasVideo && (
-            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-scania-navy px-2 py-0.5 text-[10px] font-bold text-white shadow-soft">
+            <span className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 rounded-md bg-scania-navy px-2 py-0.5 text-[10px] font-bold text-white shadow-soft">
               <AppIcon name="play" size={11} />
               ویدیو دارد
             </span>

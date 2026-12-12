@@ -13,12 +13,18 @@ export interface CategoryDto {
   _count?: { products: number };
 }
 
+export interface ProductFaqItem {
+  question: string;
+  answer: string;
+}
+
 export interface ProductMediaDto {
   id: string;
   type: 'IMAGE' | 'VIDEO';
   url: string;
   thumbnailUrl?: string | null;
   altFa?: string | null;
+  isPrimary?: boolean;
 }
 
 export interface ProductDto {
@@ -35,16 +41,21 @@ export interface ProductDto {
   warrantyFa?: string | null;
   warrantyAr?: string | null;
   compatibleModels: string[];
+  tags?: string[];
   specsJson?: Record<string, string> | null;
+  faqsJson?: ProductFaqItem[] | null;
   priceToman: number;
   compareAtPriceToman?: number | null;
   partnerPriceToman?: number | null;
   stockQty: number;
+  isActive?: boolean;
   isFeatured: boolean;
   hasVideo: boolean;
+  focusKeyword?: string | null;
   seoTitleFa?: string | null;
   seoDescFa?: string | null;
-  category?: { slug: string; nameFa: string; nameAr?: string | null };
+  categoryId?: string;
+  category?: { id?: string; slug: string; nameFa: string; nameAr?: string | null };
   media?: ProductMediaDto[];
   reviews?: Array<{
     id: string;

@@ -10,6 +10,7 @@ export const FALLBACK_CATEGORIES: CategoryDto[] = [
   { id: 'c4', slug: 'scania-engine-fuel-system', nameFa: 'موتور و سیستم سوخت', nameAr: 'المحرك ونظام الوقود', descriptionFa: 'انژکتور، پمپ سوخت، توربوشارژر و قطعات اصلی موتور اسکانیا', iconKey: 'cog', _count: { products: 1 } },
   { id: 'c5', slug: 'scania-gearbox-differential', nameFa: 'گیربکس و دیفرانسیل', nameAr: 'ناقل الحركة والدفرنس', descriptionFa: 'اپتیکروز، ریتاردر، شیر برقی گیربکس و قطعات دیفرانسیل اسکانیا', iconKey: 'wrench', _count: { products: 0 } },
   { id: 'c6', slug: 'scania-body-lights', nameFa: 'کابین، چراغ و بدنه', nameAr: 'المقصورة والأضواء والهيكل', descriptionFa: 'چراغ جلو LED، آینه بغل و لوازم بدنه‌ی اسکانیا سری R و S', iconKey: 'truck', _count: { products: 1 } },
+  { id: 'c7', slug: 'scania-sensors', nameFa: 'سنسورها و فشنگی‌های اسکانیا', nameAr: 'حساسات سكانيا الأصلية', descriptionFa: 'سنسور فشار روغن ریتاردر، سنسور فشار گاز کولر و اگزوز، سنسور شفت گیربکس استوک اصلی اروپایی', iconKey: 'compass', _count: { products: 4 } },
 ];
 
 export const FALLBACK_PRODUCTS: ProductDto[] = [
@@ -78,6 +79,42 @@ export const FALLBACK_PRODUCTS: ProductDto[] = [
     specsJson: { 'شماره فنی OEM': '2641905', 'نوع نور': 'Full LED + DRL' },
     priceToman: 24660000, compareAtPriceToman: 27500000, partnerPriceToman: null, stockQty: 4, isFeatured: true, hasVideo: false,
     category: { slug: 'scania-body-lights', nameFa: 'کابین، چراغ و بدنه' },
+  },
+  {
+    id: 'p7', slug: 'sensor-feshar-roghan-retarder-scania-3pin', sku: 'SC-RET-3PIN', partNumber: 'RET-3PIN-EU',
+    titleFa: 'سنسور فشار روغن ریتاردر اسکانیا استوک اصلی اروپایی (خروجی ۳ پین سوراخ ریز)',
+    shortDescFa: 'سنسور فشار روغن ریتاردر استوک اصلی اروپایی اسکانیا با خروجی ۳ پین سوراخ ریز و رزوه‌ی سالم.',
+    descriptionFa: 'سنسور فشار روغن ریتاردر استوک اصلی اروپایی مخصوص کامیون‌ها و کشنده‌های اسکانیا.',
+    condition: 'GENUINE_USED_EU', warrantyFa: '۴۸ ساعت مهلت تست فنی',
+    compatibleModels: ['R420', 'R440', 'R450', 'S500'],
+    tags: ['سنسور ریتاردر', 'استوک اصلی اروپایی', '۳ پین سوراخ ریز'],
+    priceToman: 4800000, compareAtPriceToman: 5400000, partnerPriceToman: null, stockQty: 5, isFeatured: true, hasVideo: false,
+    category: { slug: 'scania-sensors', nameFa: 'سنسورها و فشنگی‌های اسکانیا' },
+    media: [{ id: 'm7', type: 'IMAGE', url: '/images/products/sensor-feshar-roghan-retarder-1.png', altFa: 'سنسور فشار روغن ریتاردر اسکانیا', isPrimary: true }],
+  },
+  {
+    id: 'p8', slug: 'board-motor-scania-euro4-xpi-2021', sku: 'SC-ECU-XPI21', partNumber: 'ECU-XPI-2021',
+    titleFa: 'برد موتور اسکانیا یورو۴ مخصوص موتورهای XPI (سال ساخت ۲۰۲۱ پلمپ غیرتعمیری)',
+    shortDescFa: 'برد موتور استوک اصلی اروپایی اسکانیا یورو۴ مخصوص موتورهای XPI، سال ساخت ۲۰۲۱ و پلمپ بدون تعمیر.',
+    descriptionFa: 'برد موتور (ECU) اسکانیا یورو۴ استوک اصلی اروپایی مخصوص موتورهای XPI سال ساخت ۲۰۲۱ پلمپ غیرتعمیری.',
+    condition: 'GENUINE_USED_EU', warrantyFa: '۷۲ ساعت مهلت تست دیاگ',
+    compatibleModels: ['R440', 'R450', 'G450', 'XPI Euro4'],
+    tags: ['برد موتور اسکانیا', 'ECU یورو۴', 'موتور XPI'],
+    priceToman: 53430000, compareAtPriceToman: 58000000, partnerPriceToman: null, stockQty: 2, isFeatured: true, hasVideo: true,
+    category: { slug: 'scania-ecu-board', nameFa: 'بردهای الکترونیکی و ECU' },
+    media: [{ id: 'm8', type: 'IMAGE', url: '/images/products/board-motor-scania-euro4-xpi-1.png', altFa: 'برد موتور اسکانیا یورو4 XPI', isPrimary: true }],
+  },
+  {
+    id: 'p9', slug: 'panel-cooler-bokhari-digital-scania-eu', sku: 'SC-HVAC-DIGI', partNumber: 'HVAC-DIGI-EU',
+    titleFa: 'پنل کولر و بخاری دیجیتال اسکانیا استوک اصلی اروپایی (پلمپ غیرتعمیری)',
+    shortDescFa: 'پنل کنترل کولر و بخاری دیجیتال اسکانیا پلمپ غیرتعمیری با کلیدها و ولوم‌های سالم.',
+    descriptionFa: 'پنل کامل کنترل تهویه، کولر و بخاری دیجیتال کشنده‌های اسکانیا پلمپ غیرتعمیری.',
+    condition: 'GENUINE_USED_EU', warrantyFa: '۴۸ ساعت مهلت تست فنی',
+    compatibleModels: ['R420', 'R440', 'R450', 'G410'],
+    tags: ['پنل کولر اسکانیا', 'پلمپ غیرتعمیری'],
+    priceToman: 13500000, compareAtPriceToman: 15000000, partnerPriceToman: null, stockQty: 3, isFeatured: true, hasVideo: true,
+    category: { slug: 'scania-cabin-dashboard-switches', nameFa: 'کلیدهای اتاق و داشبورد' },
+    media: [{ id: 'm9', type: 'IMAGE', url: '/images/products/panel-cooler-bokhari-digital-1.png', altFa: 'پنل کولر بخاری دیجیتال اسکانیا', isPrimary: true }],
   },
 ];
 

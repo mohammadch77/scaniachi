@@ -3,13 +3,16 @@
 import React, { useState } from 'react';
 import { formatMoney } from '@scaniachi/shared';
 import { AppIcon } from '@/components/icons';
+import { BrandedProductImage } from '@/components/store/BrandedProductImage';
 import { useStore } from '@/context/store-context';
 import type { ProductDto } from '@/lib/api/types';
 
 export function ProductDetailClient({ product }: { product: ProductDto }) {
   const { currency, locale, fx, addToCart, showToast } = useStore();
-  const [mediaTab, setMediaTab] = useState<'photo1' | 'photo2' | 'video'>('photo1');
-  const [detailTab, setDetailTab] = useState<'specs' | 'desc' | 'reviews'>('specs');
+  const images = (product.media || []).filter((m) => m.type === 'IMAGE');
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [showVideo, setShowVideo] = useState(false);
+  const [detailTab, setDetailTab] = useState<'specs' | 'desc' | 'faqs' | 'reviews'>('specs');
   const [qty, setQty] = useState(1);
 
   const title = locale === 'ar' && product.titleAr ? product.titleAr : product.titleFa;
@@ -28,8 +31,8 @@ export function ProductDetailClient({ product }: { product: ProductDto }) {
       <div className="mb-10 grid grid-cols-1 gap-7 lg:grid-cols-12">
         {/* Gallery & Video Viewer */}
         <div className="rounded-hero border border-line bg-white p-4 shadow-soft lg:col-span-5">
-          <div className="relative mb-3 flex h-80 flex-col items-center justify-center rounded-panel border border-line bg-surface-canvas p-4 text-center">
-            <div className="absolute right-3 top-3 flex gap-1.5">
+          <div className="relative mb-3">
+            <div className="absolute right-3 top-3 z-10 flex gap-1.5">
               <span className="rounded-full border border-blue-200 bg-scania-ice px-2.5 py-0.5 text-[11px] font-extrabold text-scania-blue">
                 استوک اروپایی اصلی
               </span>
@@ -40,8 +43,8 @@ export function ProductDetailClient({ product }: { product: ProductDto }) {
               )}
             </div>
 
-            {mediaTab === 'video' ? (
-              <div className="flex flex-col items-center gap-2">
+            {showVideo ? (
+              <div className="flex h-80 flex-col items-center justify-center gap-2 rounded-xl border border-blue-200 bg-gradient-to-b from-white to-scania-ice p-4 text-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-scania-blue text-white shadow-card">
                   <AppIcon name="play" size={28} />
                 </div>
@@ -49,40 +52,64 @@ export function ProductDetailClient({ product }: { product: ProductDto }) {
                 <span className="text-xs text-ink-muted">آماده پخش از سرور داخلی (بدون فیلتر و بدون وابستگی خارجی)</span>
               </div>
             ) : (
-              <div className="flex flex-col items-center gap-3">
-                <div className="flex h-24 w-24 items-center justify-center rounded-3xl border border-line bg-white text-scania-blue shadow-soft">
-                  <AppIcon name="cpu" size={44} />
-                </div>
-                <strong className="text-sm font-bold text-scania-navy">
-                  {mediaTab === 'photo1' ? 'نمای اصلی قطعه با لیبل OEM اسکانیا' : 'نمای نزدیک سوکت، پین‌ها و شماره‌ی فنی'}
-                </strong>
-                <span className="rounded-lg bg-scania-navy px-3 py-1 font-mono text-xs font-bold text-white">
-                  SCANIA OEM: {product.partNumber}
-                </span>
-              </div>
+              <BrandedProductImage
+                src={images[selectedIdx]?.url}
+                alt={images[selectedIdx]?.altFa || `${product.titleFa} - کد فنی ${product.partNumber}`}
+                partNumber={product.partNumber}
+                size="detail"
+              />
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { id: 'photo1', label: 'تصویر اصلی', icon: 'package' as const },
-              { id: 'photo2', label: 'لیبل و سوکت‌ها', icon: 'verified' as const },
-              { id: 'video', label: 'ویدیوی تست', icon: 'video' as const },
-            ].map((m) => (
+          <div className="flex flex-wrap gap-2">
+            {images.length > 0 ? (
+              images.map((img, idx) => (
+                <button
+                  key={img.id}
+                  type="button"
+                  onClick={() => {
+                    setShowVideo(false);
+                    setSelectedIdx(idx);
+                  }}
+                  className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border bg-scania-ice/50 p-1 transition ${
+                    !showVideo && selectedIdx === idx
+                      ? 'border-2 border-scania-blue ring-2 ring-blue-100'
+                      : 'border-line hover:border-scania-blue'
+                  }`}
+                >
+                  <img
+                    src={img.url}
+                    alt={img.altFa || `${product.titleFa} نمای ${idx + 1}`}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </button>
+              ))
+            ) : (
               <button
-                key={m.id}
                 type="button"
-                onClick={() => setMediaTab(m.id as typeof mediaTab)}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition ${
-                  mediaTab === m.id
+                onClick={() => setShowVideo(false)}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold ${
+                  !showVideo ? 'border-scania-blue bg-scania-ice text-scania-blue' : 'border-line bg-white'
+                }`}
+              >
+                <AppIcon name="package" size={15} />
+                تصویر اصلی
+              </button>
+            )}
+            {product.hasVideo && (
+              <button
+                type="button"
+                onClick={() => setShowVideo(true)}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                  showVideo
                     ? 'border-scania-blue bg-scania-ice text-scania-blue'
                     : 'border-line bg-white text-ink-soft hover:border-scania-blue'
                 }`}
               >
-                <AppIcon name={m.icon} size={15} />
-                {m.label}
+                <AppIcon name="video" size={15} />
+                ویدیوی تست
               </button>
-            ))}
+            )}
           </div>
         </div>
 
@@ -187,12 +214,13 @@ export function ProductDetailClient({ product }: { product: ProductDto }) {
         </div>
       </div>
 
-      {/* Specs / Description / Reviews Tabs */}
+      {/* Specs / Description / FAQs / Reviews Tabs */}
       <section className="mb-12 rounded-hero border border-line bg-white p-6 shadow-soft">
         <div className="mb-5 flex flex-wrap gap-2 border-b border-line pb-3">
           {[
             { id: 'specs', label: 'مشخصات فنی قطعه' },
             { id: 'desc', label: 'توضیحات تکمیلی' },
+            { id: 'faqs', label: `سوالات متداول (${product.faqsJson?.length ?? 0})` },
             { id: 'reviews', label: `دیدگاه مشتریان (${product.reviews?.length ?? 0})` },
           ].map((t) => (
             <button
@@ -235,7 +263,37 @@ export function ProductDetailClient({ product }: { product: ProductDto }) {
         )}
 
         {detailTab === 'desc' && (
-          <p className="text-sm leading-8 text-ink-soft">{product.descriptionFa}</p>
+          <div className="space-y-4">
+            <p className="text-sm leading-8 text-ink-soft">{product.descriptionFa}</p>
+            {product.tags && product.tags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                <span className="text-xs font-extrabold text-scania-navy">برچسب‌ها:</span>
+                {product.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-blue-200 bg-scania-ice px-3 py-1 text-[11px] font-bold text-scania-blue"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {detailTab === 'faqs' && (
+          <div className="space-y-3">
+            {product.faqsJson && product.faqsJson.length > 0 ? (
+              product.faqsJson.map((faq, idx) => (
+                <div key={idx} className="rounded-xl border border-line bg-surface-canvas p-4">
+                  <h3 className="text-xs font-black text-scania-navy">پرسش: {faq.question}</h3>
+                  <p className="mt-1.5 text-xs leading-6 text-ink-soft">{faq.answer}</p>
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-ink-muted">سوال متداولی برای این قطعه ثبت نشده است.</p>
+            )}
+          </div>
         )}
 
         {detailTab === 'reviews' && (

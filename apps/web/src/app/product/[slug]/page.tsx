@@ -17,6 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: p.seoTitleFa || `${p.titleFa} | کد فنی ${p.partNumber}`,
     description: p.seoDescFa || p.shortDescFa || p.descriptionFa.slice(0, 155),
+    keywords: p.focusKeyword ? [p.focusKeyword, ...(p.tags || [])] : p.tags,
     alternates: { canonical: `${SITE_URL}/product/${p.slug}` },
     openGraph: {
       title: p.seoTitleFa || p.titleFa,
@@ -49,10 +50,26 @@ export default async function ProductPage({ params }: Props) {
     { name: product.titleFa, path: `/product/${product.slug}` },
   ]);
 
+  const faqJsonLd =
+    product.faqsJson && product.faqsJson.length > 0
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: product.faqsJson.map((f) => ({
+            '@type': 'Question',
+            name: f.question,
+            acceptedAnswer: { '@type': 'Answer', text: f.answer },
+          })),
+        }
+      : null;
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      {faqJsonLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      )}
 
       <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
         <Link href="/" className="hover:text-scania-blue">خانه</Link>

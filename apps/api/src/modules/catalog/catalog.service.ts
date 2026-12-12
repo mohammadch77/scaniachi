@@ -59,10 +59,10 @@ export class CatalogService {
       this.prisma.product.findMany({
         where: { isActive: true, deletedAt: null, isFeatured: true },
         orderBy: { createdAt: 'desc' },
-        take: 12,
+        take: 24,
         include: {
           category: { select: { slug: true, nameFa: true, nameAr: true } },
-          media: { orderBy: { sortOrder: 'asc' }, take: 2 },
+          media: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 3 },
         },
       }),
       this.prisma.banner.findMany({
@@ -117,6 +117,8 @@ export class CatalogService {
         { sku: { contains: q, mode: 'insensitive' } },
         { titleFa: { contains: q, mode: 'insensitive' } },
         { titleAr: { contains: q, mode: 'insensitive' } },
+        { focusKeyword: { contains: q, mode: 'insensitive' } },
+        { tags: { has: q } },
         { compatibleModels: { has: q.toUpperCase() } },
       ];
     }
