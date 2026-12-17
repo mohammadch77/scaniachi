@@ -133,12 +133,12 @@ export function DesktopMegaMenu({
                               <strong className="line-clamp-2 text-[11px] font-extrabold leading-5 text-scania-navy group-hover:text-scania-blue">
                                 {p.titleFa}
                               </strong>
-                              <div className="mt-1 flex items-center justify-between gap-1">
-                                <span className="truncate font-mono text-[10px] font-bold text-ink-muted">
+                              <div className="mt-1 flex flex-col gap-0.5">
+                                <span dir="ltr" className="w-fit font-mono text-[10px] font-bold text-ink-muted">
                                   {p.partNumber}
                                 </span>
                                 {p.priceToman ? (
-                                  <span className="shrink-0 text-[10px] font-black text-scania-blue tabular-nums">
+                                  <span className="text-[11px] font-black text-scania-blue tabular-nums">
                                     {formatMoney(p.priceToman, currency, fx, locale)}
                                   </span>
                                 ) : null}

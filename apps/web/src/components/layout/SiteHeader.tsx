@@ -250,7 +250,7 @@ export function SiteHeader() {
                     : 'نام قطعه، کد فنی (OEM) یا مدل اسکانیا...'
                 }
                 className={`w-full rounded-full border border-scania-blue bg-surface-canvas py-2 text-xs text-ink outline-none ${
-                  isEn ? 'pl-10 pr-4' : 'pl-4 pr-10'
+                  isEn ? 'pl-11 pr-4' : 'pl-4 pr-11'
                 }`}
               />
               {openSuggest && suggestions.length > 0 && (
