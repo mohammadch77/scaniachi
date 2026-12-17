@@ -44,6 +44,6 @@ export class FxController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   syncNow() {
-    return this.fx.syncFromExternalSource();
+    return this.fx.syncFromExternalSource(true);
   }
 }

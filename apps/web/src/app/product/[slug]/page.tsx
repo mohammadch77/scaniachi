@@ -1,10 +1,8 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fetchProductBySlug } from '@/lib/api/client';
 import { ProductDetailClient } from '@/components/store/ProductDetailClient';
-import { ProductCard } from '@/components/store/ProductCard';
 import { buildBreadcrumbJsonLd, buildProductJsonLd, SITE_URL } from '@/lib/seo/structured-data';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -70,33 +68,7 @@ export default async function ProductPage({ params }: Props) {
       {faqJsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       )}
-
-      <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-        <Link href="/" className="hover:text-scania-blue">خانه</Link>
-        <span>/</span>
-        {product.category && (
-          <>
-            <Link href={`/category/${product.category.slug}`} className="hover:text-scania-blue">
-              {product.category.nameFa}
-            </Link>
-            <span>/</span>
-          </>
-        )}
-        <span className="font-bold text-scania-navy">{product.titleFa}</span>
-      </nav>
-
-      <ProductDetailClient product={product} />
-
-      {related.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-lg font-black text-scania-navy">قطعات مرتبط اسکانیا</h2>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-            {related.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        </section>
-      )}
+      <ProductDetailClient product={product} related={related} />
     </div>
   );
 }

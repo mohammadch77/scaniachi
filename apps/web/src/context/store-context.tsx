@@ -3,10 +3,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { CurrencyCode, FxRatesSnapshot, LocaleCode } from '@scaniachi/shared';
 import type { CategoryDto, ProductDto } from '@/lib/api/types';
+import { API_BASE } from '@/lib/api/client';
 import { DEFAULT_SITE_SETTINGS, type SiteSettingsMap } from '@/lib/site-settings';
 
 export interface CartEntry {
-  product: Pick<ProductDto, 'id' | 'slug' | 'titleFa' | 'titleAr' | 'partNumber' | 'priceToman' | 'stockQty'>;
+  product: Pick<ProductDto, 'id' | 'slug' | 'titleFa' | 'titleEn' | 'titleAr' | 'partNumber' | 'priceToman' | 'stockQty'>;
   quantity: number;
 }
 
@@ -47,9 +48,19 @@ export function StoreProvider({
 }) {
   const [currency, setCurrency] = useState<CurrencyCode>('IRT');
   const [locale, setLocale] = useState<LocaleCode>('fa');
+  const [fx, setFx] = useState<FxRatesSnapshot>(initialFx);
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/fx/rates`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.snapshot?.USD) setFx(d.snapshot);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     try {
@@ -99,7 +110,7 @@ export function StoreProvider({
     });
     showToast(
       locale === 'en'
-        ? `"${product.titleFa}" added to cart.`
+        ? `"${product.titleEn || product.titleFa}" added to cart.`
         : `«${product.titleFa}» به سبد خرید اضافه شد.`,
     );
   };
@@ -130,7 +141,7 @@ export function StoreProvider({
       locale,
       setLocale,
       isEn: locale === 'en',
-      fx: initialFx,
+      fx,
       settings,
       categories,
       cart,
@@ -145,7 +156,7 @@ export function StoreProvider({
       toastMessage,
       showToast,
     }),
-    [currency, locale, initialFx, settings, categories, cart, authModalOpen, toastMessage],
+    [currency, locale, fx, settings, categories, cart, authModalOpen, toastMessage],
   );
 
   return (

@@ -5,8 +5,10 @@ export interface CategoryDto {
   id: string;
   slug: string;
   nameFa: string;
+  nameEn?: string | null;
   nameAr?: string | null;
   descriptionFa?: string | null;
+  descriptionEn?: string | null;
   descriptionAr?: string | null;
   iconKey?: string | null;
   seoTitleFa?: string | null;
@@ -15,6 +17,7 @@ export interface CategoryDto {
     id: string;
     slug: string;
     titleFa: string;
+    titleEn?: string | null;
     partNumber: string;
     priceToman?: number;
     stockQty: number;
@@ -43,17 +46,24 @@ export interface ProductDto {
   sku: string;
   partNumber: string;
   titleFa: string;
+  titleEn?: string | null;
   titleAr?: string | null;
   shortDescFa?: string | null;
+  shortDescEn?: string | null;
   descriptionFa: string;
+  descriptionEn?: string | null;
   descriptionAr?: string | null;
   condition: string;
   warrantyFa?: string | null;
+  warrantyEn?: string | null;
   warrantyAr?: string | null;
   compatibleModels: string[];
   tags?: string[];
+  tagsEn?: string[];
   specsJson?: Record<string, string> | null;
+  specsEnJson?: Record<string, string> | null;
   faqsJson?: ProductFaqItem[] | null;
+  faqsEnJson?: ProductFaqItem[] | null;
   priceToman: number;
   compareAtPriceToman?: number | null;
   partnerPriceToman?: number | null;
@@ -65,7 +75,7 @@ export interface ProductDto {
   seoTitleFa?: string | null;
   seoDescFa?: string | null;
   categoryId?: string;
-  category?: { id?: string; slug: string; nameFa: string; nameAr?: string | null };
+  category?: { id?: string; slug: string; nameFa: string; nameEn?: string | null; nameAr?: string | null };
   media?: ProductMediaDto[];
   reviews?: Array<{
     id: string;

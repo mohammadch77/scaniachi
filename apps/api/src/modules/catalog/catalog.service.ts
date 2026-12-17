@@ -62,6 +62,7 @@ export class CatalogService {
               id: true,
               slug: true,
               titleFa: true,
+              titleEn: true,
               partNumber: true,
               priceToman: true,
               stockQty: true,
@@ -81,7 +82,7 @@ export class CatalogService {
         orderBy: { createdAt: 'desc' },
         take: 24,
         include: {
-          category: { select: { slug: true, nameFa: true, nameAr: true } },
+          category: { select: { slug: true, nameFa: true, nameEn: true, nameAr: true } },
           media: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 3 },
         },
       }),
@@ -143,6 +144,7 @@ export class CatalogService {
         { partNumber: { contains: q, mode: 'insensitive' } },
         { sku: { contains: q, mode: 'insensitive' } },
         { titleFa: { contains: q, mode: 'insensitive' } },
+        { titleEn: { contains: q, mode: 'insensitive' } },
         { titleAr: { contains: q, mode: 'insensitive' } },
         { focusKeyword: { contains: q, mode: 'insensitive' } },
         { tags: { has: q } },
@@ -175,8 +177,8 @@ export class CatalogService {
         skip: (page - 1) * limit,
         take: limit,
         include: {
-          category: { select: { slug: true, nameFa: true, nameAr: true } },
-          media: { orderBy: { sortOrder: 'asc' }, take: 2 },
+          category: { select: { slug: true, nameFa: true, nameEn: true, nameAr: true } },
+          media: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 2 },
         },
       }),
       this.getFxSnapshot(),
@@ -199,6 +201,7 @@ export class CatalogService {
         OR: [
           { partNumber: { contains: term, mode: 'insensitive' } },
           { titleFa: { contains: term, mode: 'insensitive' } },
+          { titleEn: { contains: term, mode: 'insensitive' } },
           { titleAr: { contains: term, mode: 'insensitive' } },
           { compatibleModels: { has: term.toUpperCase() } },
         ],
@@ -207,6 +210,7 @@ export class CatalogService {
       select: {
         slug: true,
         titleFa: true,
+        titleEn: true,
         titleAr: true,
         partNumber: true,
         priceToman: true,

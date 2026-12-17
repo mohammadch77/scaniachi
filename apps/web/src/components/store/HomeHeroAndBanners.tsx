@@ -190,9 +190,11 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
             >
               <div className="min-w-0 order-2 sm:order-1">
                 <h3 className="mb-1 text-xs font-black leading-5 text-scania-navy group-hover:text-scania-blue sm:text-base">
-                  {cat.nameFa}
+                  {isEn && cat.nameEn ? cat.nameEn : cat.nameFa}
                 </h3>
-                <p className="mb-2 hidden line-clamp-1 text-xs text-ink-muted sm:mb-3 sm:block">{cat.descriptionFa}</p>
+                <p className="mb-2 hidden line-clamp-1 text-xs text-ink-muted sm:mb-3 sm:block">
+                  {isEn && cat.descriptionEn ? cat.descriptionEn : cat.descriptionFa}
+                </p>
                 <span className="inline-flex items-center gap-1 rounded-full bg-scania-navy px-2.5 py-0.5 text-[10px] font-bold text-white transition group-hover:bg-scania-blue sm:px-3 sm:py-1 sm:text-[11px]">
                   {isEn ? 'Browse' : 'مشاهده'}
                   <AppIcon name="arrowLeft" size={11} />

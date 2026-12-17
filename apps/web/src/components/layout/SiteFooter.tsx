@@ -42,7 +42,7 @@ export function SiteFooter() {
                 {cats.map((c) => (
                   <li key={c.slug}>
                     <Link href={`/category/${c.slug}`} className="hover:text-white">
-                      • {c.nameFa}
+                      • {isEn && c.nameEn ? c.nameEn : c.nameFa}
                     </Link>
                   </li>
                 ))}

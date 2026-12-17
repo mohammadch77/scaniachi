@@ -70,7 +70,7 @@ export function DesktopMegaMenu({
                           >
                             <AppIcon name={pickCategoryIcon(cat.iconKey)} size={15} />
                           </span>
-                          <span className="truncate">{cat.nameFa}</span>
+                          <span className="truncate">{isEn && cat.nameEn ? cat.nameEn : cat.nameFa}</span>
                         </span>
                         <span
                           className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -92,9 +92,13 @@ export function DesktopMegaMenu({
                 <div>
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
                     <div>
-                      <h3 className="text-base font-black text-scania-navy">{activeCat.nameFa}</h3>
-                      {activeCat.descriptionFa && (
-                        <p className="mt-0.5 text-xs text-ink-muted line-clamp-1">{activeCat.descriptionFa}</p>
+                      <h3 className="text-base font-black text-scania-navy">
+                        {isEn && activeCat.nameEn ? activeCat.nameEn : activeCat.nameFa}
+                      </h3>
+                      {(activeCat.descriptionFa || activeCat.descriptionEn) && (
+                        <p className="mt-0.5 text-xs text-ink-muted line-clamp-1">
+                          {isEn && activeCat.descriptionEn ? activeCat.descriptionEn : activeCat.descriptionFa}
+                        </p>
                       )}
                     </div>
                     <Link
@@ -131,7 +135,7 @@ export function DesktopMegaMenu({
                             </div>
                             <div className="min-w-0 flex-1">
                               <strong className="line-clamp-2 text-[11px] font-extrabold leading-5 text-scania-navy group-hover:text-scania-blue">
-                                {p.titleFa}
+                                {isEn && p.titleEn ? p.titleEn : p.titleFa}
                               </strong>
                               <div className="mt-1 flex flex-col gap-0.5">
                                 <span dir="ltr" className="w-fit font-mono text-[10px] font-bold text-ink-muted">
@@ -300,7 +304,7 @@ export function MobileMegaDrawer({
                     >
                       <span className="flex items-center gap-2">
                         <AppIcon name={pickCategoryIcon(cat.iconKey)} size={15} className="text-scania-blue" />
-                        <span>{cat.nameFa}</span>
+                        <span>{isEn && cat.nameEn ? cat.nameEn : cat.nameFa}</span>
                       </span>
                       <span className="text-[10px]">{isOpen ? '▲' : '▼'}</span>
                     </button>
@@ -327,7 +331,9 @@ export function MobileMegaDrawer({
                                     <AppIcon name={pickCategoryIcon(cat.iconKey)} size={15} />
                                   </span>
                                 )}
-                                <span className="line-clamp-2 flex-1 leading-4">{p.titleFa}</span>
+                                <span className="line-clamp-2 flex-1 leading-4">
+                                  {isEn && p.titleEn ? p.titleEn : p.titleFa}
+                                </span>
                               </Link>
                             ))}
                           </div>

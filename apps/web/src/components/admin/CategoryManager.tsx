@@ -7,8 +7,10 @@ import { API_BASE } from '@/lib/api/client';
 export interface AdminCategoryItem {
   id: string;
   nameFa: string;
+  nameEn?: string | null;
   slug: string;
   descriptionFa?: string | null;
+  descriptionEn?: string | null;
   iconKey?: string | null;
   sortOrder?: number;
   isActive?: boolean;
@@ -36,8 +38,10 @@ export function CategoryManager({ categories, cardCls, onChanged, showToast }: P
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
     nameFa: '',
+    nameEn: '',
     slug: '',
     descriptionFa: '',
+    descriptionEn: '',
     iconKey: 'package',
     sortOrder: '10',
   });
@@ -47,8 +51,10 @@ export function CategoryManager({ categories, cardCls, onChanged, showToast }: P
     setEditingId(cat.id);
     setForm({
       nameFa: cat.nameFa,
+      nameEn: cat.nameEn || '',
       slug: cat.slug,
       descriptionFa: cat.descriptionFa || '',
+      descriptionEn: cat.descriptionEn || '',
       iconKey: cat.iconKey || 'package',
       sortOrder: String(cat.sortOrder ?? 10),
     });
@@ -56,7 +62,7 @@ export function CategoryManager({ categories, cardCls, onChanged, showToast }: P
 
   function resetForm() {
     setEditingId(null);
-    setForm({ nameFa: '', slug: '', descriptionFa: '', iconKey: 'package', sortOrder: '10' });
+    setForm({ nameFa: '', nameEn: '', slug: '', descriptionFa: '', descriptionEn: '', iconKey: 'package', sortOrder: '10' });
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -71,8 +77,10 @@ export function CategoryManager({ categories, cardCls, onChanged, showToast }: P
         credentials: 'include',
         body: JSON.stringify({
           nameFa: form.nameFa,
+          nameEn: form.nameEn || undefined,
           slug: form.slug.trim() || toFinglishSlug(form.nameFa),
           descriptionFa: form.descriptionFa,
+          descriptionEn: form.descriptionEn || undefined,
           iconKey: form.iconKey,
           sortOrder: Number(form.sortOrder) || 10,
         }),
@@ -135,6 +143,17 @@ export function CategoryManager({ categories, cardCls, onChanged, showToast }: P
               }}
               placeholder="مثلاً: سنسورها و فشنگی‌های اسکانیا"
               className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold">نام انگلیسی دسته (English Name)</label>
+            <input
+              dir="ltr"
+              value={form.nameEn}
+              onChange={(e) => setForm({ ...form, nameEn: e.target.value })}
+              placeholder="e.g. Scania Pressure Sensors"
+              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-left text-xs text-ink"
             />
           </div>
 

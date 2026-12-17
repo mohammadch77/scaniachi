@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { CurrencyCode } from '@prisma/client';
+import { normalizeDigits } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { UpdateFxGuardDto, UpdateFxRateDto } from './fx.dto';
 
@@ -234,48 +235,80 @@ export class FxService implements OnModuleInit, OnModuleDestroy {
     return updated;
   }
 
+  private async fetchAlanchandUsdToman(): Promise<number | undefined> {
+    const urls = ['https://alanchand.com/', 'https://alanchand.com/currencies-price/usd'];
+    for (const url of urls) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+          },
+        });
+        clearTimeout(timeout);
+        if (!res.ok) continue;
+        const html = await res.text();
+        const match = html.match(/data-live="c\.usd"[^>]*>\s*([۰-۹0-9,٬]+)\s*</);
+        if (match?.[1]) {
+          const numeric = Number(normalizeDigits(match[1]).replace(/[^\d]/g, ''));
+          if (Number.isFinite(numeric) && numeric > 10000 && numeric < 5000000) {
+            return numeric;
+          }
+        }
+      } catch (err) {
+        this.logger.warn(`Alanchand fetch failed (${url}): ${String(err)}`);
+      }
+    }
+    return undefined;
+  }
+
   /**
-   * Pulls live USD-to-Toman rate hourly from FX_API_URL or Nobitex public USDTIRT orderbook.
+   * Pulls live USD-to-Toman rate hourly directly from https://alanchand.com/ (or FX_API_URL if set).
    */
-  async syncFromExternalSource() {
+  async syncFromExternalSource(force = false) {
     if (this.isSyncing) return { skipped: true, reason: 'همگام‌سازی در حال اجراست.' };
     this.isSyncing = true;
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
       let usdRateToman: number | undefined;
+      let sourceName = 'alanchand.com';
 
       const apiUrl = process.env.FX_API_URL;
       if (apiUrl) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
         const res = await fetch(apiUrl, { signal: controller.signal });
+        clearTimeout(timeout);
         if (!res.ok) throw new Error(`FX API HTTP ${res.status}`);
         const json = (await res.json()) as { USD?: number };
-        if (typeof json.USD === 'number') usdRateToman = json.USD;
-      } else {
-        const res = await fetch('https://api.nobitex.ir/v3/orderbook/USDTIRT', {
-          signal: controller.signal,
-        });
-        if (res.ok) {
-          const json = (await res.json()) as { lastTradePrice?: string };
-          const rial = Number(json.lastTradePrice);
-          if (Number.isFinite(rial) && rial > 100000) {
-            usdRateToman = Math.round(rial / 10);
-          }
+        if (typeof json.USD === 'number') {
+          usdRateToman = json.USD;
+          sourceName = 'external-api';
         }
+      } else {
+        usdRateToman = await this.fetchAlanchandUsdToman();
       }
-      clearTimeout(timeout);
 
       if (!usdRateToman) {
-        return { skipped: true, reason: 'نرخ جدیدی از منبع دریافت نشد.' };
+        return { skipped: true, reason: 'نرخ دلار از alanchand.com دریافت نشد.' };
       }
+
+      const existing = await this.prisma.exchangeRate.findUnique({
+        where: { currency: CurrencyCode.USD },
+      });
+      const shouldForce = force || existing?.source === 'manual-seed' || existing?.source === 'nobitex-usdt-irt';
 
       const usdRes = await this.applyRateUpdate({
         currency: CurrencyCode.USD,
         newRate: usdRateToman,
-        source: apiUrl ? 'external-api' : 'nobitex-usdt-irt',
-        isAutomated: true,
+        source: sourceName,
+        isAutomated: !force,
+        force: shouldForce,
       });
-      return { synced: true, results: { USD: usdRes } };
+      this.logger.log(`USD synced from ${sourceName}: ${usdRateToman} Toman`);
+      return { synced: true, source: sourceName, usdRateToman, results: { USD: usdRes } };
     } finally {
       this.isSyncing = false;
     }

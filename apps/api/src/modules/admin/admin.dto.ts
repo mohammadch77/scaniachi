@@ -39,6 +39,11 @@ export class AdminCreateProductDto {
   @IsOptional()
   @IsString()
   @Length(0, 220)
+  titleEn?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 220)
   titleAr?: string;
 
   @IsOptional()
@@ -51,9 +56,18 @@ export class AdminCreateProductDto {
   @Length(0, 500)
   shortDescFa?: string;
 
+  @IsOptional()
+  @IsString()
+  @Length(0, 500)
+  shortDescEn?: string;
+
   @IsString()
   @Length(5, 8000)
   descriptionFa: string;
+
+  @IsOptional()
+  @IsString()
+  descriptionEn?: string;
 
   @IsOptional()
   @IsString()
@@ -160,6 +174,11 @@ export class AdminUpdateProductDto {
 
   @IsOptional()
   @IsString()
+  @Length(0, 220)
+  titleEn?: string | null;
+
+  @IsOptional()
+  @IsString()
   @Length(2, 180)
   slug?: string;
 
@@ -170,8 +189,17 @@ export class AdminUpdateProductDto {
 
   @IsOptional()
   @IsString()
+  @Length(0, 500)
+  shortDescEn?: string | null;
+
+  @IsOptional()
+  @IsString()
   @Length(5, 8000)
   descriptionFa?: string;
+
+  @IsOptional()
+  @IsString()
+  descriptionEn?: string | null;
 
   @IsOptional()
   @IsEnum(PartCondition)
@@ -254,6 +282,11 @@ export class AdminCreateCategoryDto {
   @IsOptional()
   @IsString()
   @Length(0, 120)
+  nameEn?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 120)
   nameAr?: string;
 
   @IsOptional()
@@ -265,6 +298,11 @@ export class AdminCreateCategoryDto {
   @IsString()
   @Length(0, 500)
   descriptionFa?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 500)
+  descriptionEn?: string;
 
   @IsOptional()
   @IsString()
@@ -285,12 +323,22 @@ export class AdminUpdateCategoryDto {
   @IsOptional()
   @IsString()
   @Length(0, 120)
+  nameEn?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 120)
   slug?: string;
 
   @IsOptional()
   @IsString()
   @Length(0, 500)
   descriptionFa?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 500)
+  descriptionEn?: string | null;
 
   @IsOptional()
   @IsString()

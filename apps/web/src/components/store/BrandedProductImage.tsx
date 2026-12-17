@@ -1,5 +1,8 @@
+'use client';
+
 import React from 'react';
 import { AppIcon, type IconName } from '@/components/icons';
+import { useStore } from '@/context/store-context';
 
 interface BrandedProductImageProps {
   src?: string | null;
@@ -21,6 +24,7 @@ export function BrandedProductImage({
   fallbackIcon = 'package',
   size = 'card',
 }: BrandedProductImageProps) {
+  const { isEn } = useStore();
   const heightCls = size === 'detail' ? 'h-72 p-3 sm:h-80 sm:p-4' : 'h-32 p-1.5 sm:h-48 sm:p-2.5';
 
   return (
@@ -42,7 +46,7 @@ export function BrandedProductImage({
           {/* Branded ScaniaChi Studio Watermark */}
           <span className="pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-md border border-blue-200/70 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-scania-navy shadow-sm backdrop-blur-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-scania-blue" />
-            اسکانیاچی
+            {isEn ? 'ScaniaChi' : 'اسکانیاچی'}
           </span>
         </div>
       ) : (

@@ -12,8 +12,11 @@ export interface EditableAdminProduct {
   slug: string;
   partNumber: string;
   titleFa: string;
+  titleEn?: string | null;
   shortDescFa?: string | null;
+  shortDescEn?: string | null;
   descriptionFa?: string;
+  descriptionEn?: string | null;
   warrantyFa?: string | null;
   compatibleModels?: string[];
   tags?: string[];
@@ -50,6 +53,7 @@ export function WordPressProductEditor({
   showToast,
 }: Props) {
   const [titleFa, setTitleFa] = useState('');
+  const [titleEn, setTitleEn] = useState('');
   const [slug, setSlug] = useState('');
   const [slugEdited, setSlugEdited] = useState(false);
   const [categoryId, setCategoryId] = useState('');
@@ -64,6 +68,7 @@ export function WordPressProductEditor({
   const [isActive, setIsActive] = useState(true);
   const [shortDescFa, setShortDescFa] = useState('');
   const [descriptionFa, setDescriptionFa] = useState('');
+  const [descriptionEn, setDescriptionEn] = useState('');
   const [warrantyFa, setWarrantyFa] = useState('۴۸ ساعت مهلت تست فنی و تضمین اصالت');
   const [focusKeyword, setFocusKeyword] = useState('');
   const [seoTitleFa, setSeoTitleFa] = useState('');
@@ -79,6 +84,7 @@ export function WordPressProductEditor({
   useEffect(() => {
     if (editingProduct) {
       setTitleFa(editingProduct.titleFa);
+      setTitleEn(editingProduct.titleEn || '');
       setSlug(editingProduct.slug);
       setSlugEdited(true);
       setCategoryId(editingProduct.categoryId || editingProduct.category?.id || categories[0]?.id || '');
@@ -93,6 +99,7 @@ export function WordPressProductEditor({
       setIsActive(editingProduct.isActive !== false);
       setShortDescFa(editingProduct.shortDescFa || '');
       setDescriptionFa(editingProduct.descriptionFa || '');
+      setDescriptionEn(editingProduct.descriptionEn || '');
       setWarrantyFa(editingProduct.warrantyFa || '۴۸ ساعت مهلت تست فنی و تضمین اصالت');
       setFocusKeyword(editingProduct.focusKeyword || '');
       setSeoTitleFa(editingProduct.seoTitleFa || '');
@@ -186,10 +193,12 @@ export function WordPressProductEditor({
       const payload = {
         categoryId: categoryId || categories[0]?.id,
         titleFa,
+        titleEn: titleEn || undefined,
         slug: slug.trim() || toFinglishSlug(titleFa, partNumber),
         partNumber,
         shortDescFa,
         descriptionFa: descriptionFa || shortDescFa || `${titleFa} — استوک اصلی اروپایی اسکانیا`,
+        descriptionEn: descriptionEn || undefined,
         warrantyFa,
         compatibleModels: models,
         tags,
@@ -287,6 +296,17 @@ export function WordPressProductEditor({
             </div>
 
             <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-bold">نام انگلیسی محصول (English Title — برای حالت EN سایت)</label>
+              <input
+                dir="ltr"
+                value={titleEn}
+                onChange={(e) => setTitleEn(e.target.value)}
+                placeholder="e.g. Scania Retarder Oil Pressure Sensor (Genuine EU Used)"
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-left text-xs text-ink"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
               <label className="mb-1 flex items-center justify-between text-xs font-bold">
                 <span>پیوند یکتا (Permalink فینگلیش)</span>
                 <button
@@ -362,6 +382,18 @@ export function WordPressProductEditor({
               onChange={(e) => setDescriptionFa(e.target.value)}
               placeholder="توضیحات فنی کامل، اصالت اروپایی، وضعیت پلمپ/غیرتعمیری، جزئیات پین و سوکت و..."
               className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs leading-6 text-ink"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold">توضیح انگلیسی محصول (English Description — اختیاری)</label>
+            <textarea
+              dir="ltr"
+              rows={2}
+              value={descriptionEn}
+              onChange={(e) => setDescriptionEn(e.target.value)}
+              placeholder="Genuine European used Scania part tested by ScaniaChi engineers..."
+              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-left text-xs leading-6 text-ink"
             />
           </div>
 

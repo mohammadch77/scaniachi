@@ -18,13 +18,13 @@ function pickIcon(slug?: string): IconName {
 }
 
 export function ProductCard({ product }: { product: ProductDto }) {
-  const { currency, locale, fx, addToCart } = useStore();
+  const { currency, locale, isEn, fx, addToCart } = useStore();
   const discountPct =
     product.compareAtPriceToman && product.compareAtPriceToman > product.priceToman
       ? Math.round(((product.compareAtPriceToman - product.priceToman) / product.compareAtPriceToman) * 100)
       : 0;
 
-  const title = product.titleFa;
+  const title = isEn && product.titleEn ? product.titleEn : product.titleFa;
   const primaryMedia = product.media?.find((m) => m.type === 'IMAGE' && m.isPrimary) || product.media?.find((m) => m.type === 'IMAGE');
 
   return (
@@ -34,21 +34,23 @@ export function ProductCard({ product }: { product: ProductDto }) {
           <div className="absolute left-1.5 right-1.5 top-1.5 z-10 flex items-start justify-between sm:left-2 sm:right-2 sm:top-2">
             {discountPct > 0 ? (
               <span className="rounded-full bg-scania-red px-2 py-0.5 text-[10px] font-black text-white sm:px-2.5 sm:text-[11px]">
-                ٪{discountPct.toLocaleString('fa-IR')}
+                {isEn ? `-${discountPct}%` : `٪${discountPct.toLocaleString('fa-IR')}`}
               </span>
             ) : (
               <span className="rounded-full border border-blue-200 bg-scania-ice px-2 py-0.5 text-[9px] font-extrabold text-scania-blue sm:px-2.5 sm:text-[10px]">
-                استوک اروپایی
+                {isEn ? 'Genuine EU' : 'استوک اروپایی'}
               </span>
             )}
             {product.stockQty === 0 && (
-              <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-white sm:px-2 sm:text-[10px]">ناموجود</span>
+              <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-white sm:px-2 sm:text-[10px]">
+                {isEn ? 'Out of Stock' : 'ناموجود'}
+              </span>
             )}
           </div>
 
           <BrandedProductImage
             src={primaryMedia?.url}
-            alt={primaryMedia?.altFa || `${product.titleFa} - کد فنی ${product.partNumber}`}
+            alt={isEn ? `${title} - OEM ${product.partNumber}` : primaryMedia?.altFa || `${product.titleFa} - کد فنی ${product.partNumber}`}
             partNumber={product.partNumber}
             fallbackIcon={pickIcon(product.category?.slug)}
             size="card"
@@ -57,8 +59,8 @@ export function ProductCard({ product }: { product: ProductDto }) {
           {product.hasVideo && (
             <span className="absolute bottom-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-md bg-scania-navy px-1.5 py-0.5 text-[9px] font-bold text-white shadow-soft sm:bottom-2 sm:right-2 sm:px-2 sm:text-[10px]">
               <AppIcon name="play" size={10} />
-              <span className="hidden sm:inline">ویدیو دارد</span>
-              <span className="sm:hidden">ویدیو</span>
+              <span className="hidden sm:inline">{isEn ? 'Has Video' : 'ویدیو دارد'}</span>
+              <span className="sm:hidden">{isEn ? 'Video' : 'ویدیو'}</span>
             </span>
           )}
         </Link>

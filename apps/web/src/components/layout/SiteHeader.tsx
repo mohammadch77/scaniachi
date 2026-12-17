@@ -12,6 +12,7 @@ import { DesktopMegaMenu, MobileMegaDrawer } from '@/components/layout/MegaMenu'
 interface SuggestItem {
   slug: string;
   titleFa: string;
+  titleEn?: string | null;
   partNumber: string;
 }
 
@@ -174,7 +175,7 @@ export function SiteHeader() {
                     href={`/product/${s.slug}`}
                     className="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-bold text-ink hover:bg-scania-ice"
                   >
-                    <span className="truncate">{s.titleFa}</span>
+                    <span className="truncate">{isEn && s.titleEn ? s.titleEn : s.titleFa}</span>
                     <span className="shrink-0 rounded bg-scania-ice px-2 py-0.5 font-mono text-[11px] text-scania-blue">
                       {s.partNumber}
                     </span>
@@ -262,7 +263,7 @@ export function SiteHeader() {
                       onClick={() => setMobileSearchOpen(false)}
                       className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-bold text-ink hover:bg-scania-ice"
                     >
-                      <span className="truncate">{s.titleFa}</span>
+                      <span className="truncate">{isEn && s.titleEn ? s.titleEn : s.titleFa}</span>
                       <span className="shrink-0 rounded bg-scania-ice px-1.5 py-0.5 font-mono text-[10px] text-scania-blue">
                         {s.partNumber}
                       </span>

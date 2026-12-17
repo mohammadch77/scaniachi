@@ -239,8 +239,10 @@ model Category {
   parentId      String?    @map("parent_id") @db.Uuid
   slug          String     @unique @db.VarChar(140) // Finglish SEO slug
   nameFa        String     @map("name_fa") @db.VarChar(140)
+  nameEn        String?    @map("name_en") @db.VarChar(140)
   nameAr        String?    @map("name_ar") @db.VarChar(140)
   descriptionFa String?    @map("description_fa") @db.Text
+  descriptionEn String?    @map("description_en") @db.Text
   descriptionAr String?    @map("description_ar") @db.Text
   iconKey       String?    @map("icon_key") @db.VarChar(50)
   imageUrl      String?    @map("image_url") @db.VarChar(500)
@@ -269,18 +271,25 @@ model Product {
   sku                 String        @unique @db.VarChar(64)
   partNumber          String        @map("part_number") @db.VarChar(64) // Scania OEM Part Number
   titleFa             String        @map("title_fa") @db.VarChar(220)
+  titleEn             String?       @map("title_en") @db.VarChar(220)
   titleAr             String?       @map("title_ar") @db.VarChar(220)
   shortDescFa         String?       @map("short_desc_fa") @db.VarChar(500)
+  shortDescEn         String?       @map("short_desc_en") @db.VarChar(500)
   shortDescAr         String?       @map("short_desc_ar") @db.VarChar(500)
   descriptionFa       String        @map("description_fa") @db.Text
+  descriptionEn       String?       @map("description_en") @db.Text
   descriptionAr       String?       @map("description_ar") @db.Text
   condition           PartCondition @default(GENUINE_USED_EU)
   warrantyFa          String?       @map("warranty_fa") @db.VarChar(160)
+  warrantyEn          String?       @map("warranty_en") @db.VarChar(160)
   warrantyAr          String?       @map("warranty_ar") @db.VarChar(160)
   compatibleModels    String[]      @default([]) @map("compatible_models")
   tags                String[]      @default([])
+  tagsEn              String[]      @default([]) @map("tags_en")
   specsJson           Json?         @map("specs_json") @db.JsonB
+  specsEnJson         Json?         @map("specs_en_json") @db.JsonB
   faqsJson            Json?         @map("faqs_json") @db.JsonB
+  faqsEnJson          Json?         @map("faqs_en_json") @db.JsonB
 
   // Pricing & Auto-FX
   pricingCurrency     CurrencyCode  @default(IRT) @map("pricing_currency")

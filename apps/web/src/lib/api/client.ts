@@ -119,9 +119,12 @@ export const FALLBACK_PRODUCTS: ProductDto[] = [
   },
 ];
 
-async function safeFetch<T>(path: string): Promise<T | null> {
+async function safeFetch<T>(path: string, noStore = false): Promise<T | null> {
   try {
-    const res = await fetch(`${API_BASE}${path}`, { next: { revalidate: 30 } });
+    const res = await fetch(
+      `${API_BASE}${path}`,
+      noStore ? { cache: 'no-store' } : { next: { revalidate: 30 } },
+    );
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -130,10 +133,10 @@ async function safeFetch<T>(path: string): Promise<T | null> {
 }
 
 export async function fetchBootstrap(): Promise<BootstrapPayload> {
-  const data = await safeFetch<BootstrapPayload>('/catalog/bootstrap');
+  const data = await safeFetch<BootstrapPayload>('/catalog/bootstrap', true);
   if (data) return data;
   return {
-    fx: { USD: 68500, IQD: 52, updatedAt: new Date().toISOString() },
+    fx: { USD: 288850, IQD: 52, updatedAt: new Date().toISOString() },
     categories: FALLBACK_CATEGORIES,
     featuredProducts: FALLBACK_PRODUCTS,
     siteSettings: DEFAULT_SITE_SETTINGS,
