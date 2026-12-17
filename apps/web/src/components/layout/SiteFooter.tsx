@@ -132,22 +132,22 @@ export function SiteFooter() {
       </footer>
 
       {/* Floating Quick Consultation Dock */}
-      <div className="fixed bottom-20 left-4 z-30 flex flex-col gap-2 md:bottom-6">
+      <div className="fixed bottom-16 left-3 z-30 flex flex-col gap-2 md:bottom-6 md:left-4">
         <a
           href={`https://wa.me/98${(phones[0]?.number || '09153441442').replace(/^0/, '')}`}
           target="_blank"
           rel="noreferrer"
           aria-label="WhatsApp"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-float transition hover:scale-105 hover:bg-emerald-700"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-float transition hover:scale-105 hover:bg-emerald-700 md:h-11 md:w-11"
         >
-          <AppIcon name="whatsapp" size={20} />
+          <AppIcon name="whatsapp" size={18} />
         </a>
         <a
           href={`tel:${phones[0]?.number || '09153441442'}`}
           aria-label="Call ScaniaChi"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-scania-blue text-white shadow-float transition hover:scale-105 hover:bg-scania-blueHover"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-scania-blue text-white shadow-float transition hover:scale-105 hover:bg-scania-blueHover md:h-11 md:w-11"
         >
-          <AppIcon name="phone" size={18} />
+          <AppIcon name="phone" size={17} />
         </a>
       </div>
     </>

@@ -11,7 +11,15 @@ export interface CategoryDto {
   iconKey?: string | null;
   seoTitleFa?: string | null;
   seoDescFa?: string | null;
-  products?: Array<{ id: string; slug: string; titleFa: string; partNumber: string; stockQty: number }>;
+  products?: Array<{
+    id: string;
+    slug: string;
+    titleFa: string;
+    partNumber: string;
+    priceToman?: number;
+    stockQty: number;
+    media?: Array<{ url: string; altFa?: string | null }>;
+  }>;
   _count?: { products: number };
 }
 

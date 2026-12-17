@@ -21,7 +21,7 @@ export function BrandedProductImage({
   fallbackIcon = 'package',
   size = 'card',
 }: BrandedProductImageProps) {
-  const heightCls = size === 'detail' ? 'h-80 p-4' : 'h-48 p-2.5';
+  const heightCls = size === 'detail' ? 'h-72 p-3 sm:h-80 sm:p-4' : 'h-32 p-1.5 sm:h-48 sm:p-2.5';
 
   return (
     <div

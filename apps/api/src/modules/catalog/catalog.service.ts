@@ -57,8 +57,21 @@ export class CatalogService {
           products: {
             where: { isActive: true, deletedAt: null },
             orderBy: { createdAt: 'desc' },
-            take: 4,
-            select: { id: true, slug: true, titleFa: true, partNumber: true, stockQty: true },
+            take: 6,
+            select: {
+              id: true,
+              slug: true,
+              titleFa: true,
+              partNumber: true,
+              priceToman: true,
+              stockQty: true,
+              media: {
+                where: { type: 'IMAGE' },
+                orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+                take: 1,
+                select: { url: true, altFa: true },
+              },
+            },
           },
           _count: { select: { products: { where: { isActive: true, deletedAt: null } } } },
         },

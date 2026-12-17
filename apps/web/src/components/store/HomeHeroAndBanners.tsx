@@ -23,31 +23,31 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
 
   return (
     <>
-      {/* HERO GRID — Fully Editable in Admin CMS */}
-      <section className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="relative flex min-h-[290px] flex-col justify-between overflow-hidden rounded-hero bg-gradient-to-l from-scania-deep via-scania-navy to-scania-blue p-6 text-white shadow-card sm:p-8 lg:col-span-2">
+      {/* HERO GRID — Fully Editable in Admin CMS & Compact on Mobile */}
+      <section className="mb-4 grid grid-cols-1 gap-3 sm:mb-5 sm:gap-4 lg:grid-cols-3">
+        <div className="relative flex min-h-[220px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-l from-scania-deep via-scania-navy to-scania-blue p-5 text-white shadow-card sm:min-h-[280px] sm:rounded-hero sm:p-8 lg:col-span-2">
           <div className="relative z-10 max-w-lg">
-            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1 text-xs font-bold">
-              <AppIcon name="truck" size={14} />
+            <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] font-bold sm:mb-3 sm:px-3.5 sm:text-xs">
+              <AppIcon name="truck" size={13} />
               {isEn ? h.badgeEn : h.badgeFa}
             </span>
-            <h1 className="mb-3 text-xl font-black leading-snug sm:text-3xl">
+            <h1 className="mb-2.5 text-lg font-black leading-snug sm:mb-3 sm:text-3xl">
               {isEn ? h.titleEn : h.titleFa}
             </h1>
-            <p className="mb-6 text-xs leading-7 text-blue-100 sm:text-sm">
+            <p className="mb-4 text-xs leading-6 text-blue-100 sm:mb-6 sm:text-sm sm:leading-7">
               {isEn ? h.subtitleEn : h.subtitleFa}
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2 sm:gap-3">
               <Link
                 href={h.primaryBtnUrl || '/category/all'}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-black text-scania-navy shadow-soft transition hover:bg-scania-ice"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-black text-scania-navy shadow-soft transition hover:bg-scania-ice sm:flex-none sm:px-5"
               >
                 {isEn ? h.primaryBtnTextEn : h.primaryBtnTextFa}
-                <AppIcon name="arrowLeft" size={15} />
+                <AppIcon name="arrowLeft" size={14} />
               </Link>
               <Link
                 href={h.secondaryBtnUrl || '/request-part'}
-                className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-white/20"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 sm:flex-none sm:px-5"
               >
                 {isEn ? h.secondaryBtnTextEn : h.secondaryBtnTextFa}
               </Link>
@@ -116,23 +116,23 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
       </section>
 
       {/* RESPONSIVE TELEGRAM & INSTAGRAM BANNERS (Editable in Admin CMS) */}
-      <section className="mb-10 grid grid-cols-1 gap-4 md:grid-cols-2">
+      <section className="mb-8 grid grid-cols-1 gap-3 sm:mb-10 sm:gap-4 md:grid-cols-2">
         <a
           href={tg.url || 'https://t.me/scaniachi'}
           target="_blank"
           rel="noreferrer"
-          className="flex flex-col items-start justify-between gap-3 rounded-panel border border-blue-200 bg-gradient-to-l from-scania-ice to-white px-5 py-4 shadow-soft transition hover:border-scania-blue sm:flex-row sm:items-center"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-gradient-to-l from-scania-ice to-white px-4 py-3.5 shadow-soft transition hover:border-scania-blue sm:rounded-panel sm:px-5 sm:py-4"
         >
           <div className="min-w-0">
-            <strong className="block text-sm font-black text-scania-navy">
+            <strong className="block text-xs font-black text-scania-navy sm:text-sm">
               {isEn ? tg.titleEn : tg.titleFa}
             </strong>
-            <span className="block text-xs leading-6 text-ink-soft">
+            <span className="block truncate text-[11px] leading-5 text-ink-soft sm:whitespace-normal sm:text-xs sm:leading-6">
               {isEn ? tg.subtitleEn : tg.subtitleFa}
             </span>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-scania-blue px-4 py-2 text-xs font-extrabold text-white">
-            <AppIcon name="send" size={13} />
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-scania-blue px-3 py-1.5 text-[11px] font-extrabold text-white sm:px-4 sm:py-2 sm:text-xs">
+            <AppIcon name="send" size={12} />
             {isEn ? tg.btnTextEn : tg.btnTextFa}
           </span>
         </a>
@@ -141,19 +141,19 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
           href={ig.url || 'https://instagram.com/scania.chi'}
           target="_blank"
           rel="noreferrer"
-          className="flex flex-col items-start justify-between gap-3 rounded-panel border border-line bg-white px-5 py-4 shadow-soft transition hover:border-scania-navy sm:flex-row sm:items-center"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3.5 shadow-soft transition hover:border-scania-navy sm:rounded-panel sm:px-5 sm:py-4"
         >
           <div className="min-w-0">
-            <strong className="block text-sm font-black text-scania-navy">
+            <strong className="block text-xs font-black text-scania-navy sm:text-sm">
               {isEn ? ig.titleEn : ig.titleFa}
             </strong>
-            <span className="block text-xs leading-6 text-ink-soft">
+            <span className="block truncate text-[11px] leading-5 text-ink-soft sm:whitespace-normal sm:text-xs sm:leading-6">
               {isEn ? ig.subtitleEn : ig.subtitleFa}
             </span>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-scania-navy px-4 py-2 text-xs font-extrabold text-white">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-scania-navy px-3 py-1.5 text-[11px] font-extrabold text-white sm:px-4 sm:py-2 sm:text-xs">
             {isEn ? ig.btnTextEn : ig.btnTextFa}
-            <AppIcon name="arrowLeft" size={13} />
+            <AppIcon name="arrowLeft" size={12} />
           </span>
         </a>
       </section>
@@ -181,25 +181,25 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
           {categories.map((cat) => (
             <Link
               key={cat.slug}
               href={`/category/${cat.slug}`}
-              className="group flex items-center justify-between gap-4 rounded-panel border border-line bg-gradient-to-l from-white to-scania-ice p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-scania-blue hover:bg-white hover:shadow-card"
+              className="group flex flex-col justify-between gap-2.5 rounded-2xl border border-line bg-gradient-to-l from-white to-scania-ice p-3.5 shadow-soft transition hover:-translate-y-0.5 hover:border-scania-blue hover:bg-white hover:shadow-card sm:flex-row sm:items-center sm:gap-4 sm:rounded-panel sm:p-5"
             >
-              <div className="min-w-0">
-                <h3 className="mb-1 text-base font-black text-scania-navy group-hover:text-scania-blue">
+              <div className="min-w-0 order-2 sm:order-1">
+                <h3 className="mb-1 text-xs font-black leading-5 text-scania-navy group-hover:text-scania-blue sm:text-base">
                   {cat.nameFa}
                 </h3>
-                <p className="mb-3 line-clamp-1 text-xs text-ink-muted">{cat.descriptionFa}</p>
-                <span className="inline-flex items-center gap-1 rounded-full bg-scania-navy px-3 py-1 text-[11px] font-bold text-white transition group-hover:bg-scania-blue">
+                <p className="mb-2 hidden line-clamp-1 text-xs text-ink-muted sm:mb-3 sm:block">{cat.descriptionFa}</p>
+                <span className="inline-flex items-center gap-1 rounded-full bg-scania-navy px-2.5 py-0.5 text-[10px] font-bold text-white transition group-hover:bg-scania-blue sm:px-3 sm:py-1 sm:text-[11px]">
                   {isEn ? 'Browse' : 'مشاهده'}
-                  <AppIcon name="arrowLeft" size={12} />
+                  <AppIcon name="arrowLeft" size={11} />
                 </span>
               </div>
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-line bg-white text-scania-blue shadow-soft">
-                <AppIcon name={categoryIcon(cat.iconKey)} size={28} />
+              <div className="order-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-scania-blue shadow-soft sm:order-2 sm:h-16 sm:w-16 sm:rounded-2xl">
+                <AppIcon name={categoryIcon(cat.iconKey)} size={22} />
               </div>
             </Link>
           ))}
