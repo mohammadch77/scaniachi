@@ -96,7 +96,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
           type="button"
           disabled={product.stockQty === 0}
           onClick={() => addToCart(product, 1)}
-          aria-label="افزودن به سبد خرید"
+          aria-label={isEn ? 'Add to cart' : 'افزودن به سبد خرید'}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-scania-ice text-scania-blue transition hover:bg-scania-blue hover:text-white disabled:opacity-40 sm:h-9 sm:w-9"
         >
           <AppIcon name="plus" size={16} />

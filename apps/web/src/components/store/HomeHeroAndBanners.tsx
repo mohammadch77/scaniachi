@@ -43,7 +43,7 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-black text-scania-navy shadow-soft transition hover:bg-scania-ice sm:flex-none sm:px-5"
               >
                 {isEn ? h.primaryBtnTextEn : h.primaryBtnTextFa}
-                <AppIcon name="arrowLeft" size={14} />
+                <AppIcon name="arrowLeft" size={14} className={isEn ? 'rotate-180' : ''} />
               </Link>
               <Link
                 href={h.secondaryBtnUrl || '/request-part'}
@@ -87,7 +87,7 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
                 className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-scania-blue py-2.5 text-xs font-extrabold text-white transition hover:bg-scania-blueHover"
               >
                 {isEn ? d.btnTextEn : d.btnTextFa}
-                <AppIcon name="arrowLeft" size={14} />
+                <AppIcon name="arrowLeft" size={14} className={isEn ? 'rotate-180' : ''} />
               </Link>
             </div>
           )}
@@ -153,7 +153,7 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-scania-navy px-3 py-1.5 text-[11px] font-extrabold text-white sm:px-4 sm:py-2 sm:text-xs">
             {isEn ? ig.btnTextEn : ig.btnTextFa}
-            <AppIcon name="arrowLeft" size={12} />
+            <AppIcon name="arrowLeft" size={12} className={isEn ? 'rotate-180' : ''} />
           </span>
         </a>
       </section>
@@ -177,7 +177,7 @@ export function HomeHeroAndBanners({ categories }: { categories: CategoryDto[] }
             className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-4 py-1.5 text-xs font-bold text-scania-navy hover:border-scania-blue hover:text-scania-blue"
           >
             {isEn ? 'All Categories' : 'همه‌ی دسته‌ها'}
-            <AppIcon name="arrowLeft" size={13} />
+            <AppIcon name="arrowLeft" size={13} className={isEn ? 'rotate-180' : ''} />
           </Link>
         </div>
 

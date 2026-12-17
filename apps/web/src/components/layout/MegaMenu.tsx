@@ -107,7 +107,7 @@ export function DesktopMegaMenu({
                       className="inline-flex items-center gap-1.5 rounded-full bg-scania-blue px-4 py-1.5 text-xs font-extrabold text-white transition hover:bg-scania-blueHover"
                     >
                       {isEn ? 'View All in Category' : 'مشاهده‌ی همه‌ی این دسته'}
-                      <AppIcon name="arrowLeft" size={13} />
+                      <AppIcon name="arrowLeft" size={13} className={isEn ? 'rotate-180' : ''} />
                     </Link>
                   </div>
 

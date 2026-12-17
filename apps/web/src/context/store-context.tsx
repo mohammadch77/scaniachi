@@ -89,6 +89,10 @@ export function StoreProvider({
     }
     document.documentElement.dir = locale === 'en' ? 'ltr' : 'rtl';
     document.documentElement.lang = locale;
+    document.title =
+      locale === 'en'
+        ? 'ScaniaChi | Genuine European Used Scania Truck Parts'
+        : 'اسکانیاچی | فروشگاه تخصصی قطعات استوک اصلی اسکانیا';
   }, [locale]);
 
   const showToast = (msg: string) => {

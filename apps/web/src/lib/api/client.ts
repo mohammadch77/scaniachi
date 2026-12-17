@@ -3,6 +3,11 @@ import { DEFAULT_SITE_SETTINGS } from '@/lib/site-settings';
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
+const SERVER_API_BASE =
+  typeof window === 'undefined'
+    ? process.env.INTERNAL_API_URL || API_BASE
+    : API_BASE;
+
 // Seed-aligned SSR fallback catalog (guarantees clean SSR build & zero blank screens if API is restarting)
 export const FALLBACK_CATEGORIES: CategoryDto[] = [
   { id: 'c1', slug: 'scania-ecu-board', nameFa: 'بردهای الکترونیکی و ECU', nameAr: 'لوحات ECU والإلكترونيات', descriptionFa: 'برد موتور S6 و S8، کوآردیناتور COO7 و جعبه فیوز استوک اصلی اسکانیا', iconKey: 'cpu', _count: { products: 2 } },
@@ -119,10 +124,10 @@ export const FALLBACK_PRODUCTS: ProductDto[] = [
   },
 ];
 
-async function safeFetch<T>(path: string, noStore = false): Promise<T | null> {
+async function safeFetch<T>(path: string, noStore = true): Promise<T | null> {
   try {
     const res = await fetch(
-      `${API_BASE}${path}`,
+      `${SERVER_API_BASE}${path}`,
       noStore ? { cache: 'no-store' } : { next: { revalidate: 30 } },
     );
     if (!res.ok) return null;
