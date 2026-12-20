@@ -237,6 +237,17 @@ export default function AdminDashboardPage() {
     }
   }
 
+  if (authed === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-scania-deep via-scania-navy to-scania-blue px-4">
+        <div className="flex flex-col items-center gap-3 rounded-hero border border-white/15 bg-white/10 px-8 py-6 text-white backdrop-blur-md">
+          <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/25 border-t-white" />
+          <p className="text-xs font-extrabold tracking-wide">در حال بررسی نشست امنیتی مدیریت اسکانیاچی...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (authed === false) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-scania-deep via-scania-navy to-scania-blue px-4 py-10">
@@ -339,13 +350,13 @@ export default function AdminDashboardPage() {
 
   const SidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <div className="rounded-xl bg-white p-1.5 shadow-soft">
-            <img src="/images/brand/logo-emblem.jpg" alt="ScaniaChi" className="h-8 w-8 object-contain" />
+          <div className="rounded-xl bg-white p-1 shadow-soft">
+            <img src="/images/brand/logo-emblem.jpg" alt="ScaniaChi" className="h-7 w-7 object-contain" />
           </div>
           <div>
-            <strong className="block text-sm font-black text-white">پنل مدیریت اسکانیاچی</strong>
+            <strong className="block text-xs font-black text-white">پنل مدیریت اسکانیاچی</strong>
             <span className="text-[10px] text-blue-200">Enterprise Admin CMS</span>
           </div>
         </div>
@@ -358,11 +369,11 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <div className="flex-1 space-y-3 overflow-y-auto px-2.5 py-2.5">
         {navGroups.map((group) => (
           <div key={group.title}>
-            <div className="mb-1.5 px-2.5 text-[10px] font-bold text-blue-300/80">{group.title}</div>
-            <div className="space-y-1">
+            <div className="mb-1 px-2.5 text-[10px] font-bold text-blue-300/80">{group.title}</div>
+            <div className="space-y-0.5">
               {group.items.map((item) => {
                 const active = tab === item.id;
                 return (
@@ -373,14 +384,14 @@ export default function AdminDashboardPage() {
                       setTab(item.id);
                       setMobileNavOpen(false);
                     }}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
                       active
                         ? 'bg-scania-blue text-white shadow-soft'
                         : 'text-blue-100 hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <AppIcon name={item.icon} size={15} />
+                    <span className="flex items-center gap-2">
+                      <AppIcon name={item.icon} size={14} />
                       <span>{item.label}</span>
                     </span>
                     {item.badge !== undefined && (
@@ -400,11 +411,11 @@ export default function AdminDashboardPage() {
         ))}
       </div>
 
-      <div className="border-t border-white/10 p-3 space-y-2">
+      <div className="space-y-1.5 border-t border-white/10 p-2.5">
         <Link
           href="/"
           target="_blank"
-          className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+          className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
         >
           <AppIcon name="globe" size={14} />
           مشاهده‌ی فروشگاه زنده
@@ -412,7 +423,7 @@ export default function AdminDashboardPage() {
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full rounded-xl border border-red-400/30 bg-red-500/15 py-2 text-xs font-bold text-red-200 transition hover:bg-red-500/30"
+          className="w-full rounded-xl border border-red-400/30 bg-red-500/15 py-1.5 text-xs font-bold text-red-200 transition hover:bg-red-500/30"
         >
           خروج امن از پنل
         </button>
