@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { toFinglishSlug } from '@scaniachi/shared';
-import { AppIcon } from '@/components/icons';
+import Link from 'next/link';
+import { AppIcon, type IconName } from '@/components/icons';
 import { API_BASE, FALLBACK_CATEGORIES } from '@/lib/api/client';
 import { useStore } from '@/context/store-context';
 import { CategoryManager, type AdminCategoryItem } from '@/components/admin/CategoryManager';
@@ -13,104 +13,62 @@ import {
 import { SiteSettingsManager } from '@/components/admin/SiteSettingsManager';
 import { BlogCmsManager, type AdminBlogCategory, type AdminBlogPost } from '@/components/admin/BlogCmsManager';
 import { CooperationManager, type AdminCoopApp } from '@/components/admin/CooperationManager';
+import {
+  AdminOverviewSection,
+  type AdminDashboardSummary,
+  type FxLogItem,
+} from '@/components/admin/AdminOverviewSection';
+import {
+  AdminMissingPartsManager,
+  AdminOrdersManager,
+  type AdminMissingPartRow,
+  type AdminOrderRow,
+} from '@/components/admin/AdminOrdersMissingSection';
+import {
+  AdminAuditLogsViewer,
+  AdminUsersManager,
+  AdminWithdrawalsManager,
+  type AdminAuditLogRow,
+  type AdminUserRow,
+  type AdminWithdrawalRow,
+} from '@/components/admin/AdminUsersFinanceAuditSection';
 import { DEFAULT_SITE_SETTINGS, type SiteSettingsMap } from '@/lib/site-settings';
 
 type AdminTab =
   | 'overview'
   | 'products'
   | 'categories'
-  | 'blog'
-  | 'cooperation'
-  | 'settings'
   | 'orders'
   | 'missing'
+  | 'blog'
+  | 'settings'
+  | 'cooperation'
   | 'users'
-  | 'withdrawals';
-
-interface AdminDashboardData {
-  kpis: {
-    todaySalesToman: number;
-    totalOrders: number;
-    pendingOrders: number;
-    totalUsers: number;
-    approvedPartners: number;
-    newMissingParts: number;
-    lowStockProducts: number;
-  };
-}
-
-interface AdminProduct {
-  id: string;
-  slug: string;
-  partNumber: string;
-  titleFa: string;
-  priceToman: number;
-  partnerPriceToman?: number | null;
-  stockQty: number;
-  isActive: boolean;
-  hasVideo: boolean;
-  category?: { nameFa: string };
-  media?: Array<{ id: string; url: string; type: string }>;
-}
-
-interface AdminOrder {
-  id: string;
-  orderNumber: string;
-  status: string;
-  subtotalToman: number;
-  discountToman: number;
-  trackingCode?: string | null;
-  createdAt: string;
-  user: { fullName: string; phone: string; isPartnerApproved: boolean };
-  items: Array<{ titleFa: string; partNumber: string; quantity: number }>;
-}
-
-interface AdminUser {
-  id: string;
-  phone: string;
-  fullName: string;
-  role: string;
-  isPartnerApproved: boolean;
-  partnerCompanyName?: string | null;
-  partnerCreditLimit: number;
-  loyaltyPoints: number;
-  _count: { orders: number };
-}
-
-interface AdminMissingPart {
-  id: string;
-  customerName: string;
-  phone: string;
-  partName: string;
-  partNumber?: string | null;
-  truckModel?: string | null;
-  status: string;
-  createdAt: string;
-}
-
-interface AdminWithdrawal {
-  id: string;
-  amountToman: number;
-  iban: string;
-  accountHolder: string;
-  status: string;
-  user: { fullName: string; phone: string };
-}
+  | 'withdrawals'
+  | 'audit';
 
 export default function AdminDashboardPage() {
   const { fx, showToast } = useStore();
   const [dark, setDark] = useState(false);
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [loginForm, setLoginForm] = useState({ phone: '09153441442', password: '' });
 
-  const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
+  const [dashboard, setDashboard] = useState<AdminDashboardSummary | null>(null);
   const [products, setProducts] = useState<EditableAdminProduct[]>([]);
   const [editingProduct, setEditingProduct] = useState<EditableAdminProduct | null>(null);
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [missingParts, setMissingParts] = useState<AdminMissingPart[]>([]);
-  const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
+  const [showEditor, setShowEditor] = useState(false);
+  const [prodSearch, setProdSearch] = useState('');
+  const [prodCatFilter, setProdCatFilter] = useState('ALL');
+  const [prodStockFilter, setProdStockFilter] = useState<'ALL' | 'IN' | 'OUT'>('ALL');
+
+  const [orders, setOrders] = useState<AdminOrderRow[]>([]);
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [missingParts, setMissingParts] = useState<AdminMissingPartRow[]>([]);
+  const [withdrawals, setWithdrawals] = useState<AdminWithdrawalRow[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLogRow[]>([]);
+  const [fxLogs, setFxLogs] = useState<FxLogItem[]>([]);
 
   const [usdRate, setUsdRate] = useState(String(fx.USD));
   const [locked, setLocked] = useState(false);
@@ -129,12 +87,8 @@ export default function AdminDashboardPage() {
       ]);
       if (bootRes.ok) {
         const boot = await bootRes.json();
-        if (boot.categories?.length) {
-          setCategories(boot.categories);
-        }
-        if (boot.fx) {
-          setUsdRate(String(boot.fx.USD));
-        }
+        if (boot.categories?.length) setCategories(boot.categories);
+        if (boot.fx) setUsdRate(String(boot.fx.USD));
       }
       if (dRes.status === 401 || dRes.status === 403) {
         setAuthed(false);
@@ -143,7 +97,7 @@ export default function AdminDashboardPage() {
       setAuthed(true);
       setDashboard(await dRes.json());
 
-      const [pRes, cRes, oRes, uRes, mRes, wRes, sRes, bcRes, bpRes, coRes] = await Promise.all([
+      const [pRes, cRes, oRes, uRes, mRes, wRes, sRes, bcRes, bpRes, coRes, alRes, flRes] = await Promise.all([
         fetch(`${API_BASE}/admin/products`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/categories`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/orders`, { credentials: 'include' }),
@@ -154,6 +108,8 @@ export default function AdminDashboardPage() {
         fetch(`${API_BASE}/admin/blog/categories`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/blog/posts`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/cooperation`, { credentials: 'include' }),
+        fetch(`${API_BASE}/admin/audit-logs`, { credentials: 'include' }),
+        fetch(`${API_BASE}/admin/fx/logs?limit=10`, { credentials: 'include' }),
       ]);
       if (pRes.ok) setProducts(await pRes.json());
       if (cRes.ok) setCategories(await cRes.json());
@@ -165,6 +121,8 @@ export default function AdminDashboardPage() {
       if (bcRes.ok) setBlogCategories(await bcRes.json());
       if (bpRes.ok) setBlogPosts(await bpRes.json());
       if (coRes.ok) setCoopApps(await coRes.json());
+      if (alRes.ok) setAuditLogs(await alRes.json());
+      if (flRes.ok) setFxLogs(await flRes.json());
     } catch {
       setAuthed(false);
     }
@@ -185,14 +143,20 @@ export default function AdminDashboardPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'ورود ناموفق');
-      showToast('با موفقیت وارد پنل مدیریت شدید.');
+      showToast('خوش آمدید! وارد پنل مدیریت اسکانیاچی شدید.');
       loadAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'اطلاعات ورود نادرست است');
     }
   }
 
-  async function updateRate(currency: 'USD' | 'IQD', rate: string, force = false) {
+  async function handleLogout() {
+    await fetch(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' });
+    setAuthed(false);
+    showToast('با موفقیت از پنل مدیریت خارج شدید.');
+  }
+
+  async function updateRate(currency: 'USD', rate: string, force = false) {
     const res = await fetch(`${API_BASE}/admin/fx/rates`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -201,26 +165,21 @@ export default function AdminDashboardPage() {
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.message || 'خطا در ثبت نرخ ارز');
+      showToast(data.message || 'خطا در ثبت نرخ دلار');
       return;
     }
-    if (data.rejected) {
-      showToast(`⚠️ ${data.note}`);
-    } else {
-      showToast(`نرخ ${currency} به‌روز و ${data.repricedProducts} قطعه بازمحاسبه شد.`);
-      loadAll();
-    }
+    showToast(data.rejected ? `⚠️ ${data.note}` : `نرخ دلار به‌روز و ${data.repricedProducts ?? 0} قطعه بازمحاسبه شد.`);
+    loadAll();
   }
 
-  async function handleDeleteProduct(p: EditableAdminProduct) {
-    const res = await fetch(`${API_BASE}/admin/products/${p.id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    });
-    if (res.ok) {
-      showToast(`محصول «${p.titleFa}» حذف شد.`);
-      if (editingProduct?.id === p.id) setEditingProduct(null);
+  async function syncUsdFromAlanchand() {
+    const res = await fetch(`${API_BASE}/admin/fx/sync`, { method: 'POST', credentials: 'include' });
+    const data = await res.json();
+    if (res.ok && data.usdRateToman) {
+      showToast(`نرخ دلار از alanchand.com همگام شد: ${Number(data.usdRateToman).toLocaleString('fa-IR')} تومان`);
       loadAll();
+    } else {
+      showToast(data.reason || 'خطا در دریافت نرخ دلار');
     }
   }
 
@@ -249,55 +208,45 @@ export default function AdminDashboardPage() {
     }
   }
 
-  async function updateOrder(orderId: string, status: string, trackingCode: string) {
-    const res = await fetch(`${API_BASE}/admin/orders/${orderId}`, {
+  async function handleQuickStockToggle(p: EditableAdminProduct) {
+    const nextQty = p.stockQty > 0 ? 0 : 3;
+    const res = await fetch(`${API_BASE}/admin/products/${p.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ status, trackingCode }),
+      body: JSON.stringify({ stockQty: nextQty }),
     });
     if (res.ok) {
-      showToast('وضعیت سفارش به‌روزرسانی و اعلان ارسال شد.');
+      showToast(nextQty > 0 ? `«${p.titleFa}» موجود شد.` : `«${p.titleFa}» ناموجود شد.`);
       loadAll();
     }
   }
 
-  async function togglePartnerApproval(u: AdminUser) {
-    const res = await fetch(`${API_BASE}/admin/users/${u.id}/partner`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+  async function handleDeleteProduct(p: EditableAdminProduct) {
+    const res = await fetch(`${API_BASE}/admin/products/${p.id}`, {
+      method: 'DELETE',
       credentials: 'include',
-      body: JSON.stringify({
-        role: !u.isPartnerApproved ? 'PARTNER' : 'CUSTOMER',
-        isPartnerApproved: !u.isPartnerApproved,
-        partnerCreditLimit: !u.isPartnerApproved ? 30000000 : 0,
-      }),
     });
     if (res.ok) {
-      showToast('سطح همکاری کاربر به‌روزرسانی شد.');
-      loadAll();
-    }
-  }
-
-  async function reviewWithdrawal(id: string, status: 'PAID' | 'REJECTED') {
-    const res = await fetch(`${API_BASE}/admin/wallet/withdrawals/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ status, bankTrackingCode: status === 'PAID' ? `BNK-${Date.now().toString().slice(-6)}` : undefined }),
-    });
-    if (res.ok) {
-      showToast(status === 'PAID' ? 'برداشت به‌عنوان پرداخت‌شده ثبت شد.' : 'برداشت رد و وجه به کیف پول بازگشت.');
+      showToast(`محصول «${p.titleFa}» حذف شد.`);
+      if (editingProduct?.id === p.id) {
+        setEditingProduct(null);
+        setShowEditor(false);
+      }
       loadAll();
     }
   }
 
   if (authed === false) {
     return (
-      <div className="mx-auto max-w-md px-4 py-14">
-        <div className="rounded-hero border border-line bg-white p-7 shadow-card">
-          <h1 className="mb-1 text-xl font-black text-scania-navy">ورود به پنل مدیریت اسکانیاچی</h1>
-          <p className="mb-5 text-xs text-ink-muted">حساب تست ادمین: 09153441442 · رمز: Admin@Scania2026!</p>
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-scania-deep via-scania-navy to-scania-blue px-4 py-10">
+        <div className="w-full max-w-md rounded-hero border border-white/20 bg-white p-7 shadow-float">
+          <div className="mb-5 flex items-center justify-between">
+            <img src="/images/brand/logo-wordmark.jpg" alt="اسکانیاچی" className="h-10 w-auto object-contain" />
+            <span className="rounded-full bg-scania-ice px-3 py-1 text-[11px] font-black text-scania-blue">Admin CMS</span>
+          </div>
+          <h1 className="mb-1 text-xl font-black text-scania-navy">ورود به پنل مدیریت جامع اسکانیاچی</h1>
+          <p className="mb-5 text-xs text-ink-muted">دسترسی کامل به محصولات، دسته‌بندی‌ها، سفارش‌ها، وبلاگ، صفحات و تنظیمات سایت</p>
           <form onSubmit={handleAdminLogin} className="space-y-3">
             <input
               dir="ltr"
@@ -305,7 +254,7 @@ export default function AdminDashboardPage() {
               value={loginForm.phone}
               onChange={(e) => setLoginForm({ ...loginForm, phone: e.target.value })}
               placeholder="09153441442"
-              className="w-full rounded-xl border border-line bg-surface-canvas px-4 py-2.5 text-left font-mono text-sm"
+              className="w-full rounded-xl border border-line bg-surface-canvas px-4 py-3 text-left font-mono text-sm outline-none focus:border-scania-blue focus:bg-white"
             />
             <input
               dir="ltr"
@@ -314,365 +263,492 @@ export default function AdminDashboardPage() {
               value={loginForm.password}
               onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
               placeholder="رمز عبور مدیریت"
-              className="w-full rounded-xl border border-line bg-surface-canvas px-4 py-2.5 text-left text-sm"
+              className="w-full rounded-xl border border-line bg-surface-canvas px-4 py-3 text-left text-sm outline-none focus:border-scania-blue focus:bg-white"
             />
-            <button type="submit" className="w-full rounded-full bg-scania-blue py-3 text-sm font-extrabold text-white">
-              ورود امن به پنل ادمین
+            <button type="submit" className="w-full rounded-full bg-scania-blue py-3 text-sm font-black text-white shadow-soft transition hover:bg-scania-blueHover">
+              ورود امن به داشبورد مدیریت
             </button>
           </form>
+          <div className="mt-4 text-center">
+            <Link href="/" className="text-xs font-bold text-ink-muted hover:text-scania-blue">
+              ← بازگشت به فروشگاه اسکانیاچی
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
-  const cardCls = dark ? 'border-slate-800 bg-slate-900' : 'border-line bg-white';
+  const cardCls = dark ? 'border-slate-800 bg-slate-900 text-slate-100' : 'border-line bg-white text-ink';
+
+  const navGroups: Array<{
+    title: string;
+    items: Array<{ id: AdminTab; label: string; icon: IconName; badge?: number }>;
+  }> = [
+    {
+      title: 'پیشخوان و گزارش‌ها',
+      items: [{ id: 'overview', label: 'داشبورد و نرخ دلار', icon: 'home' }],
+    },
+    {
+      title: 'فروشگاه و کاتالوگ',
+      items: [
+        { id: 'products', label: 'محصولات و رسانه', icon: 'package', badge: products.length },
+        { id: 'categories', label: 'دسته‌بندی‌ها', icon: 'grid', badge: categories.length },
+        { id: 'orders', label: 'سفارش‌ها و بارنامه', icon: 'cart', badge: orders.length },
+        { id: 'missing', label: 'قطعات ناموجود', icon: 'search', badge: missingParts.length },
+      ],
+    },
+    {
+      title: 'محتوا و صفحات سایت',
+      items: [
+        { id: 'settings', label: 'بنرها، شماره‌ها و صفحات', icon: 'sliders' },
+        { id: 'blog', label: 'وبلاگ و مقالات سئو', icon: 'sparkles', badge: blogPosts.length },
+      ],
+    },
+    {
+      title: 'کاربران، همکاری و مالی',
+      items: [
+        { id: 'cooperation', label: 'درخواست‌های همکاری', icon: 'user', badge: coopApps.length },
+        { id: 'users', label: 'مشتریان و همکاران', icon: 'user', badge: users.length },
+        { id: 'withdrawals', label: 'برداشت کیف پول', icon: 'wallet', badge: withdrawals.length },
+      ],
+    },
+    {
+      title: 'امنیت و سیستم',
+      items: [{ id: 'audit', label: 'گزارش ممیزی (Audit)', icon: 'shield', badge: auditLogs.length }],
+    },
+  ];
+
+  const filteredProducts = products.filter((p) => {
+    if (prodCatFilter !== 'ALL' && (p.categoryId || p.category?.id) !== prodCatFilter) return false;
+    if (prodStockFilter === 'IN' && p.stockQty <= 0) return false;
+    if (prodStockFilter === 'OUT' && p.stockQty > 0) return false;
+    if (prodSearch.trim()) {
+      const q = prodSearch.trim().toLowerCase();
+      return (
+        p.titleFa.toLowerCase().includes(q) ||
+        p.partNumber.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const activeTitle =
+    navGroups.flatMap((g) => g.items).find((i) => i.id === tab)?.label || 'پیشخوان مدیریت';
+
+  const SidebarContent = (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+        <div className="flex items-center gap-2.5">
+          <div className="rounded-xl bg-white p-1.5 shadow-soft">
+            <img src="/images/brand/logo-emblem.jpg" alt="ScaniaChi" className="h-8 w-8 object-contain" />
+          </div>
+          <div>
+            <strong className="block text-sm font-black text-white">پنل مدیریت اسکانیاچی</strong>
+            <span className="text-[10px] text-blue-200">Enterprise Admin CMS</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(false)}
+          className="rounded-lg bg-white/10 px-2 py-1 text-xs font-bold text-white lg:hidden"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        {navGroups.map((group) => (
+          <div key={group.title}>
+            <div className="mb-1.5 px-2.5 text-[10px] font-bold text-blue-300/80">{group.title}</div>
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id);
+                      setMobileNavOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+                      active
+                        ? 'bg-scania-blue text-white shadow-soft'
+                        : 'text-blue-100 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <AppIcon name={item.icon} size={15} />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.badge !== undefined && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                          active ? 'bg-white/20 text-white' : 'bg-white/10 text-blue-200'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="border-t border-white/10 p-3 space-y-2">
+        <Link
+          href="/"
+          target="_blank"
+          className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+        >
+          <AppIcon name="globe" size={14} />
+          مشاهده‌ی فروشگاه زنده
+        </Link>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full rounded-xl border border-red-400/30 bg-red-500/15 py-2 text-xs font-bold text-red-200 transition hover:bg-red-500/30"
+        >
+          خروج امن از پنل
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className={`min-h-[85vh] py-7 transition-colors ${dark ? 'bg-slate-950 text-slate-100' : 'bg-surface-canvas text-ink'}`}>
-      <div className="mx-auto max-w-7xl px-4">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className={`text-2xl font-black ${dark ? 'text-white' : 'text-scania-navy'}`}>
-              پنل مدیریت اختصاصی اسکانیاچی (CMS · نرخ ارز · سفارش‌ها · کیف پول)
-            </h1>
-            <p className="text-xs text-ink-muted">معماری امن NestJS + PostgreSQL با ثبت کامل AuditLog</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={`${API_BASE}/admin/orders/export/csv`}
-              className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"
+    <div dir="rtl" className={`flex min-h-screen transition-colors ${dark ? 'bg-slate-950 text-slate-100' : 'bg-surface-canvas text-ink'}`}>
+      {/* Desktop Persistent Sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 bg-scania-deep text-white shadow-float lg:block">
+        {SidebarContent}
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative z-10 h-full w-72 bg-scania-deep text-white shadow-float">
+            {SidebarContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Admin Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Sticky Top Admin Header Bar */}
+        <header className={`sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur-md sm:px-6 ${dark ? 'border-slate-800 bg-slate-900/95' : 'border-line bg-white/95'}`}>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface-canvas text-scania-navy lg:hidden"
+              aria-label="منوی مدیریت"
             >
-              خروجی Excel فروش
-            </a>
+              <AppIcon name="menu" size={18} />
+            </button>
+            <div>
+              <h1 className={`text-base font-black sm:text-lg ${dark ? 'text-white' : 'text-scania-navy'}`}>
+                {activeTitle}
+              </h1>
+              <span className="hidden text-[11px] text-ink-muted sm:inline">
+                کنترل یکپارچه‌ی کاتالوگ، محتوا، سفارش‌ها و نرخ دلار (alanchand.com)
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-full border border-blue-200 bg-scania-ice px-3 py-1 text-[11px] font-bold text-scania-navy md:inline-flex">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              دلار: <strong className="font-mono">{Number(usdRate).toLocaleString('fa-IR')}</strong> ت
+            </span>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab('products');
+                setEditingProduct(null);
+                setShowEditor(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-scania-blue px-3.5 py-2 text-xs font-extrabold text-white shadow-soft hover:bg-scania-blueHover"
+            >
+              <AppIcon name="plus" size={14} />
+              <span className="hidden sm:inline">محصول جدید</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
-              className="rounded-full bg-scania-navy px-4 py-2 text-xs font-extrabold text-white"
+              className="rounded-full bg-scania-navy px-3 py-2 text-xs font-extrabold text-white"
             >
               {dark ? '☀️ روشن' : '🌙 تیره'}
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Navigation Tabs */}
-        <div className="mb-6 flex flex-wrap gap-2">
-          {[
-            { id: 'overview', label: 'داشبورد و نرخ دلار' },
-            { id: 'products', label: `محصولات و رسانه (${products.length})` },
-            { id: 'categories', label: `دسته‌بندی‌ها (${categories.length})` },
-            { id: 'blog', label: `وبلاگ (${blogPosts.length})` },
-            { id: 'cooperation', label: `همکاری در فروش (${coopApps.length})` },
-            { id: 'settings', label: 'بنرها، شماره‌ها و صفحات' },
-            { id: 'orders', label: `سفارش‌ها (${orders.length})` },
-            { id: 'missing', label: `قطعات ناموجود (${missingParts.length})` },
-            { id: 'users', label: `کاربران (${users.length})` },
-            { id: 'withdrawals', label: `برداشت (${withdrawals.length})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id as AdminTab)}
-              className={`rounded-full px-4 py-2 text-xs font-extrabold transition ${
-                tab === t.id ? 'bg-scania-blue text-white' : `border ${cardCls}`
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* TAB 1: OVERVIEW & FX */}
-        {tab === 'overview' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <div className={`rounded-panel border p-4 shadow-soft ${cardCls}`}>
-                <span className="text-xs text-ink-muted">فروش امروز</span>
-                <strong className="mt-1 block text-lg font-black tabular-nums">
-                  {(dashboard?.kpis.todaySalesToman ?? 0).toLocaleString('fa-IR')} ت
-                </strong>
-              </div>
-              <div className={`rounded-panel border p-4 shadow-soft ${cardCls}`}>
-                <span className="text-xs text-ink-muted">سفارش‌های در انتظار</span>
-                <strong className="mt-1 block text-lg font-black">{dashboard?.kpis.pendingOrders ?? 0} سفارش</strong>
-              </div>
-              <div className={`rounded-panel border p-4 shadow-soft ${cardCls}`}>
-                <span className="text-xs text-ink-muted">همکاران تعمیرگاهی فعال</span>
-                <strong className="mt-1 block text-lg font-black text-emerald-600">{dashboard?.kpis.approvedPartners ?? 0}</strong>
-              </div>
-              <div className={`rounded-panel border p-4 shadow-soft ${cardCls}`}>
-                <span className="text-xs text-ink-muted">قطعات رو به اتمام</span>
-                <strong className="mt-1 block text-lg font-black text-scania-red">{dashboard?.kpis.lowStockProducts ?? 0} قطعه</strong>
-              </div>
-            </div>
-
-            <div className={`rounded-hero border p-5 shadow-soft ${dark ? 'border-slate-800 bg-slate-900' : 'border-blue-200 bg-scania-ice'}`}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-black">💱 کنترل نرخ لحظه‌ای دلار (همگام‌سازی خودکار هر ۱ ساعت + محافظ جهش ۱۵٪)</h2>
-                <label className="inline-flex items-center gap-2 text-xs font-bold">
-                  <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} />
-                  قفل دستی نرخ
-                </label>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <input type="number" value={usdRate} onChange={(e) => setUsdRate(e.target.value)} className="flex-1 rounded-xl border border-line bg-white px-3 py-2 font-mono text-sm text-ink" />
-                <button type="button" onClick={() => updateRate('USD', usdRate)} className="rounded-xl bg-scania-blue px-5 py-2 text-xs font-extrabold text-white">به‌روزرسانی دستی دلار</button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await fetch(`${API_BASE}/admin/fx/sync`, { method: 'POST', credentials: 'include' });
-                    if (res.ok) {
-                      showToast('نرخ لحظه‌ای دلار از منبع آنلاین دریافت و همگام‌سازی شد.');
-                      loadAll();
-                    }
-                  }}
-                  className="rounded-xl bg-scania-navy px-5 py-2 text-xs font-extrabold text-white"
-                >
-                  دریافت آنی نرخ دلار
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: WORDPRESS-STYLE PRODUCTS + MEDIA */}
-        {tab === 'products' && (
-          <div className="space-y-6">
-            <WordPressProductEditor
-              categories={categories}
-              editingProduct={editingProduct}
+        {/* Active Section Body */}
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+          {tab === 'overview' && (
+            <AdminOverviewSection
+              dashboard={dashboard}
+              productsCount={products.length}
+              categoriesCount={categories.length}
+              blogPostsCount={blogPosts.length}
+              coopCount={coopApps.length}
+              usdRate={usdRate}
+              setUsdRate={setUsdRate}
+              locked={locked}
+              setLocked={setLocked}
+              fxLogs={fxLogs}
+              dark={dark}
               cardCls={cardCls}
-              onSaved={loadAll}
-              onCancelEdit={() => setEditingProduct(null)}
-              showToast={showToast}
+              onUpdateRate={updateRate}
+              onSyncUsd={syncUsdFromAlanchand}
+              onNavigate={(next) => setTab(next as AdminTab)}
             />
+          )}
 
-            <div className={`overflow-x-auto rounded-hero border p-4 shadow-soft ${cardCls}`}>
-              <table className="w-full text-right text-xs">
-                <thead>
-                  <tr className="border-b border-line text-ink-muted">
-                    <th className="p-2.5">تصویر و نام محصول</th>
-                    <th className="p-2.5">دسته</th>
-                    <th className="p-2.5">کد فنی</th>
-                    <th className="p-2.5">قیمت (تومان)</th>
-                    <th className="p-2.5">موجودی</th>
-                    <th className="p-2.5">رسانه</th>
-                    <th className="p-2.5">عملیات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {products.map((p) => {
-                    const thumb = p.media?.find((m) => m.type === 'IMAGE')?.url;
-                    return (
-                      <tr key={p.id}>
-                        <td className="p-2.5">
-                          <div className="flex items-center gap-2.5">
-                            {thumb && (
-                              <img
-                                src={thumb}
-                                alt={p.titleFa}
-                                className="h-10 w-10 shrink-0 rounded-lg border border-blue-200 bg-scania-ice object-contain p-0.5"
-                              />
-                            )}
-                            <div>
-                              <strong className="block font-bold">{p.titleFa}</strong>
-                              <div className="font-mono text-[10px] text-ink-muted" dir="ltr">
-                                /product/{p.slug}
+          {tab === 'products' && (
+            <div className="space-y-5">
+              {/* Products Action & Filter Toolbar */}
+              <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-soft ${cardCls}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingProduct(null);
+                      setShowEditor((v) => !v);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-scania-blue px-4 py-2 text-xs font-extrabold text-white shadow-soft hover:bg-scania-blueHover"
+                  >
+                    <AppIcon name="plus" size={14} />
+                    {showEditor && !editingProduct ? 'بستن فرم افزودن' : 'افزودن محصول جدید (فرم کامل)'}
+                  </button>
+                  <select
+                    value={prodCatFilter}
+                    onChange={(e) => setProdCatFilter(e.target.value)}
+                    className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                  >
+                    <option value="ALL">همه‌ی دسته‌بندی‌ها</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.nameFa}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={prodStockFilter}
+                    onChange={(e) => setProdStockFilter(e.target.value as 'ALL' | 'IN' | 'OUT')}
+                    className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                  >
+                    <option value="ALL">همه‌ی موجودی‌ها</option>
+                    <option value="IN">فقط موجود</option>
+                    <option value="OUT">فقط ناموجود</option>
+                  </select>
+                </div>
+
+                <input
+                  value={prodSearch}
+                  onChange={(e) => setProdSearch(e.target.value)}
+                  placeholder="جستجو در محصولات با نام یا کد فنی OEM..."
+                  className="w-full rounded-xl border border-line bg-white px-3.5 py-2 text-xs text-ink sm:w-72"
+                />
+              </div>
+
+              {(showEditor || editingProduct) && (
+                <WordPressProductEditor
+                  categories={categories}
+                  editingProduct={editingProduct}
+                  cardCls={cardCls}
+                  onSaved={loadAll}
+                  onCancelEdit={() => {
+                    setEditingProduct(null);
+                    setShowEditor(false);
+                  }}
+                  showToast={showToast}
+                />
+              )}
+
+              <div className={`overflow-x-auto rounded-2xl border p-4 shadow-soft ${cardCls}`}>
+                <table className="w-full text-right text-xs">
+                  <thead>
+                    <tr className="border-b border-line text-ink-muted">
+                      <th className="p-2.5">تصویر و نام محصول</th>
+                      <th className="p-2.5">دسته‌بندی</th>
+                      <th className="p-2.5">کد فنی</th>
+                      <th className="p-2.5">قیمت (تومان)</th>
+                      <th className="p-2.5">موجودی</th>
+                      <th className="p-2.5">گالری / ویدیو</th>
+                      <th className="p-2.5">عملیات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {filteredProducts.map((p) => {
+                      const thumb = p.media?.find((m) => m.type === 'IMAGE')?.url;
+                      return (
+                        <tr key={p.id}>
+                          <td className="p-2.5">
+                            <div className="flex items-center gap-2.5">
+                              {thumb ? (
+                                <img
+                                  src={thumb}
+                                  alt={p.titleFa}
+                                  className="h-11 w-11 shrink-0 rounded-lg border border-blue-200 bg-scania-ice object-contain p-0.5"
+                                />
+                              ) : (
+                                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-canvas text-scania-blue">
+                                  <AppIcon name="package" size={18} />
+                                </span>
+                              )}
+                              <div>
+                                <Link href={`/product/${p.slug}`} target="_blank" className="font-bold hover:text-scania-blue hover:underline">
+                                  {p.titleFa}
+                                </Link>
+                                <div className="font-mono text-[10px] text-ink-muted" dir="ltr">
+                                  /product/{p.slug}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="p-2.5 text-ink-muted">{p.category?.nameFa || '—'}</td>
-                        <td className="p-2.5 font-mono font-bold text-scania-blue">{p.partNumber}</td>
-                        <td className="p-2.5 font-bold tabular-nums">{p.priceToman.toLocaleString('fa-IR')}</td>
-                        <td className="p-2.5">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              p.stockQty > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-scania-red'
-                            }`}
-                          >
-                            {p.stockQty > 0 ? `${p.stockQty} عدد` : 'ناموجود'}
-                          </span>
-                        </td>
-                        <td className="p-2.5">
-                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-scania-ice px-3 py-1 text-[11px] font-bold text-scania-blue hover:bg-scania-blue hover:text-white">
-                            <AppIcon name="video" size={12} />
-                            +{p.media?.length ?? 0}
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-                              className="hidden"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) handleUploadMedia(p.id, f);
-                              }}
-                            />
-                          </label>
-                        </td>
-                        <td className="p-2.5">
-                          <div className="flex items-center gap-1.5">
+                          </td>
+                          <td className="p-2.5 text-ink-muted">{p.category?.nameFa || '—'}</td>
+                          <td className="p-2.5 font-mono font-bold text-scania-blue">{p.partNumber}</td>
+                          <td className="p-2.5 font-bold tabular-nums">{Number(p.priceToman).toLocaleString('fa-IR')}</td>
+                          <td className="p-2.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                setEditingProduct(p);
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }}
-                              className="rounded-lg border border-blue-200 bg-scania-ice px-2.5 py-1 text-[11px] font-bold text-scania-blue hover:bg-scania-blue hover:text-white"
+                              onClick={() => handleQuickStockToggle(p)}
+                              title="کلیک برای تغییر سریع موجودی"
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition ${
+                                p.stockQty > 0
+                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  : 'bg-red-50 text-scania-red hover:bg-red-100'
+                              }`}
                             >
-                              ویرایش
+                              {p.stockQty > 0 ? `${p.stockQty} عدد` : 'ناموجود'}
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteProduct(p)}
-                              className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-scania-red hover:bg-scania-red hover:text-white"
-                            >
-                              حذف
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td className="p-2.5">
+                            <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-scania-ice px-3 py-1 text-[11px] font-bold text-scania-blue hover:bg-scania-blue hover:text-white">
+                              <AppIcon name="video" size={12} />
+                              +{p.media?.length ?? 0}
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) handleUploadMedia(p.id, f);
+                                }}
+                              />
+                            </label>
+                          </td>
+                          <td className="p-2.5">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingProduct(p);
+                                  setShowEditor(true);
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                className="rounded-lg border border-blue-200 bg-scania-ice px-2.5 py-1 text-[11px] font-bold text-scania-blue hover:bg-scania-blue hover:text-white"
+                              >
+                                ویرایش کامل
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProduct(p)}
+                                className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-scania-red hover:bg-scania-red hover:text-white"
+                              >
+                                حذف
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB 2.5: CATEGORIES */}
-        {tab === 'categories' && (
-          <CategoryManager
-            categories={categories}
-            cardCls={cardCls}
-            onChanged={loadAll}
-            showToast={showToast}
-          />
-        )}
+          {tab === 'categories' && (
+            <CategoryManager
+              categories={categories}
+              cardCls={cardCls}
+              onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
 
-        {/* TAB 2.6: BLOG CMS */}
-        {tab === 'blog' && (
-          <BlogCmsManager
-            blogCategories={blogCategories}
-            blogPosts={blogPosts}
-            cardCls={cardCls}
-            onChanged={loadAll}
-            showToast={showToast}
-          />
-        )}
+          {tab === 'orders' && (
+            <AdminOrdersManager
+              orders={orders}
+              cardCls={cardCls}
+              onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
 
-        {/* TAB 2.7: COOPERATION APPLICATIONS */}
-        {tab === 'cooperation' && (
-          <CooperationManager
-            apps={coopApps}
-            cardCls={cardCls}
-            onChanged={loadAll}
-            showToast={showToast}
-          />
-        )}
+          {tab === 'missing' && (
+            <AdminMissingPartsManager
+              items={missingParts}
+              cardCls={cardCls}
+              onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
 
-        {/* TAB 2.8: SITE SETTINGS (PHONES, HERO, DISCOUNTS, SOCIAL, ABOUT/CONTACT) */}
-        {tab === 'settings' && (
-          <SiteSettingsManager
-            initialSettings={siteSettings}
-            cardCls={cardCls}
-            onSaved={loadAll}
-            showToast={showToast}
-          />
-        )}
+          {tab === 'blog' && (
+            <BlogCmsManager
+              blogCategories={blogCategories}
+              blogPosts={blogPosts}
+              cardCls={cardCls}
+              onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
 
-        {/* TAB 3: ORDERS */}
-        {tab === 'orders' && (
-          <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
-            {orders.length === 0 ? <p className="text-xs text-ink-muted">سفارشی ثبت نشده است.</p> : (
-              <div className="divide-y divide-line text-xs">
-                {orders.map((o) => (
-                  <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <div>
-                      <strong className="font-mono text-sm">{o.orderNumber}</strong> — {o.user.fullName} ({o.user.phone})
-                      <div className="text-ink-muted">{o.items.map((i) => `${i.titleFa} ×${i.quantity}`).join(' · ')}</div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => updateOrder(o.id, 'PREPARING', o.trackingCode || '')} className="rounded-lg bg-amber-100 px-2.5 py-1 font-bold text-amber-800">آماده‌سازی</button>
-                      <button type="button" onClick={() => updateOrder(o.id, 'SHIPPED', `BAR-${Date.now().toString().slice(-6)}`)} className="rounded-lg bg-scania-blue px-2.5 py-1 font-bold text-white">ارسال + بارنامه</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          {tab === 'cooperation' && (
+            <CooperationManager
+              apps={coopApps}
+              cardCls={cardCls}
+              onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
 
-        {/* TAB 4: MISSING PARTS */}
-        {tab === 'missing' && (
-          <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
-            {missingParts.length === 0 ? <p className="text-xs text-ink-muted">درخواست قطعه‌ی ناموجود جدیدی ثبت نشده است.</p> : (
-              <div className="divide-y divide-line text-xs">
-                {missingParts.map((m) => (
-                  <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <div>
-                      <strong>{m.partName}</strong> {m.partNumber && <span className="font-mono text-scania-blue">({m.partNumber})</span>}
-                      <div className="text-ink-muted">{m.customerName} · {m.phone} · {m.truckModel || '—'}</div>
-                    </div>
-                    <span className="rounded-full bg-scania-ice px-3 py-1 font-bold text-scania-blue">{m.status}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          {tab === 'settings' && (
+            <SiteSettingsManager
+              initialSettings={siteSettings}
+              cardCls={cardCls}
+              onSaved={loadAll}
+              showToast={showToast}
+            />
+          )}
 
-        {/* TAB 5: USERS & PARTNERS */}
-        {tab === 'users' && (
-          <div className={`overflow-x-auto rounded-hero border p-4 shadow-soft ${cardCls}`}>
-            <table className="w-full text-right text-xs">
-              <thead>
-                <tr className="border-b border-line text-ink-muted">
-                  <th className="p-2.5">نام</th><th className="p-2.5">موبایل</th><th className="p-2.5">نقش</th><th className="p-2.5">سفارش‌ها</th><th className="p-2.5">همکاری تعمیرگاه</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="p-2.5 font-bold">{u.fullName}</td>
-                    <td className="p-2.5 font-mono">{u.phone}</td>
-                    <td className="p-2.5">{u.role}</td>
-                    <td className="p-2.5">{u._count.orders}</td>
-                    <td className="p-2.5">
-                      <button type="button" onClick={() => togglePartnerApproval(u)} className={`rounded-full px-3 py-1 font-bold ${u.isPartnerApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-scania-ice text-scania-blue'}`}>
-                        {u.isPartnerApproved ? '✓ همکار تأییدشده' : 'تأیید به‌عنوان همکار'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+          {tab === 'users' && (
+            <AdminUsersManager
+              users={users}
+              cardCls={cardCls}
+              onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
 
-        {/* TAB 6: WITHDRAWALS */}
-        {tab === 'withdrawals' && (
-          <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
-            {withdrawals.length === 0 ? <p className="text-xs text-ink-muted">درخواست برداشتی ثبت نشده است.</p> : (
-              <div className="divide-y divide-line text-xs">
-                {withdrawals.map((w) => (
-                  <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <div>
-                      <strong>{w.user.fullName}</strong> — {w.amountToman.toLocaleString('fa-IR')} تومان · <span className="font-mono">{w.iban}</span>
-                    </div>
-                    <div className="flex gap-2">
-                      {w.status === 'PENDING' && (
-                        <>
-                          <button type="button" onClick={() => reviewWithdrawal(w.id, 'PAID')} className="rounded-lg bg-emerald-600 px-3 py-1 font-bold text-white">تأیید واریز</button>
-                          <button type="button" onClick={() => reviewWithdrawal(w.id, 'REJECTED')} className="rounded-lg bg-scania-red px-3 py-1 font-bold text-white">رد و بازگشت وجه</button>
-                        </>
-                      )}
-                      {w.status !== 'PENDING' && <span className="font-bold">{w.status}</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          {tab === 'withdrawals' && (
+            <AdminWithdrawalsManager
+              withdrawals={withdrawals}
+              cardCls={cardCls}
+              onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
+
+          {tab === 'audit' && <AdminAuditLogsViewer logs={auditLogs} cardCls={cardCls} />}
+        </main>
       </div>
     </div>
   );

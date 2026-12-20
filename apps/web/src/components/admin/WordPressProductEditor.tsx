@@ -603,6 +603,43 @@ export function WordPressProductEditor({
                 }}
               />
             </label>
+            {editingProduct?.media && editingProduct.media.length > 0 && (
+              <div className="space-y-1.5 border-t border-line pt-2.5">
+                <span className="block text-[11px] font-bold text-ink-soft">
+                  گالری تصاویر و ویدیوهای متصل ({editingProduct.media.length})
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {editingProduct.media.map((m) => (
+                    <div key={m.id} className="relative overflow-hidden rounded-lg border border-line bg-white p-1">
+                      {m.type === 'IMAGE' ? (
+                        <img src={m.url} alt={m.altFa || titleFa} className="h-14 w-full object-contain" />
+                      ) : (
+                        <div className="flex h-14 items-center justify-center bg-scania-navy text-[10px] font-bold text-white">
+                          VIDEO
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch(`${API_BASE}/admin/media/${m.id}`, {
+                            method: 'DELETE',
+                            credentials: 'include',
+                          });
+                          if (res.ok) {
+                            showToast('فایل از گالری محصول حذف شد.');
+                            onSaved();
+                          }
+                        }}
+                        className="absolute left-1 top-1 rounded bg-scania-red px-1.5 py-0.5 text-[9px] font-bold text-white"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="mb-1 block text-[11px] font-bold">متن جایگزین عکس (Alt Text سئو)</label>
               <input

@@ -4,8 +4,7 @@ import { SITE_BRAND } from '@scaniachi/shared';
 import './globals.css';
 import { fetchBootstrap } from '@/lib/api/client';
 import { StoreProvider } from '@/context/store-context';
-import { SiteHeader } from '@/components/layout/SiteHeader';
-import { SiteFooter } from '@/components/layout/SiteFooter';
+import { StoreChrome } from '@/components/layout/StoreChrome';
 import { buildOrganizationJsonLd, buildWebsiteSearchJsonLd, SITE_URL } from '@/lib/seo/structured-data';
 
 export const metadata: Metadata = {
@@ -51,9 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           initialSettings={bootstrap.siteSettings}
           initialCategories={bootstrap.categories}
         >
-          <SiteHeader />
-          <main>{children}</main>
-          <SiteFooter />
+          <StoreChrome>{children}</StoreChrome>
         </StoreProvider>
       </body>
     </html>
