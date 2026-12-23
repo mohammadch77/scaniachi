@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import type { CurrencyCode, FxRatesSnapshot, LocaleCode } from '@scaniachi/shared';
 import type { CategoryDto, ProductDto } from '@/lib/api/types';
 import { API_BASE } from '@/lib/api/client';
-import { DEFAULT_SITE_SETTINGS, type SiteSettingsMap } from '@/lib/site-settings';
+import { mergeSiteSettings, type SiteSettingsMap } from '@/lib/site-settings';
 
 export interface CartEntry {
   product: Pick<ProductDto, 'id' | 'slug' | 'titleFa' | 'titleEn' | 'titleAr' | 'partNumber' | 'priceToman' | 'stockQty'>;
@@ -135,7 +135,7 @@ export function StoreProvider({
 
   const clearCart = () => setCart([]);
 
-  const settings = initialSettings ?? DEFAULT_SITE_SETTINGS;
+  const settings = useMemo(() => mergeSiteSettings(initialSettings), [initialSettings]);
   const categories = initialCategories ?? [];
 
   const value = useMemo<StoreContextValue>(

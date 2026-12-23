@@ -17,9 +17,14 @@ export interface EditableAdminProduct {
   shortDescEn?: string | null;
   descriptionFa?: string;
   descriptionEn?: string | null;
+  condition?: 'GENUINE_USED_EU' | 'NEW_ORIGINAL' | 'REFURBISHED';
   warrantyFa?: string | null;
+  warrantyEn?: string | null;
   compatibleModels?: string[];
   tags?: string[];
+  tagsEn?: string[];
+  specsJson?: Record<string, string> | null;
+  specsEnJson?: Record<string, string> | null;
   faqsJson?: ProductFaqItem[] | null;
   focusKeyword?: string | null;
   seoTitleFa?: string | null;
@@ -33,6 +38,31 @@ export interface EditableAdminProduct {
   hasVideo: boolean;
   category?: { id?: string; nameFa: string; slug?: string };
   media?: Array<{ id: string; url: string; type: string; altFa?: string | null; isPrimary?: boolean }>;
+}
+
+const SCANIA_MODEL_PRESETS = [
+  'R420',
+  'R440',
+  'R450',
+  'R480',
+  'R500',
+  'S500',
+  'G410',
+  'G420',
+  'G440',
+  'P340',
+  'P380',
+  '340',
+  '380',
+  '124',
+  '114',
+  'اتوبوس ۱۲ لیتری',
+  'اتوبوس ۱۳ لیتری',
+];
+
+interface SpecRow {
+  key: string;
+  value: string;
 }
 
 interface Props {
@@ -58,7 +88,9 @@ export function WordPressProductEditor({
   const [slugEdited, setSlugEdited] = useState(false);
   const [categoryId, setCategoryId] = useState('');
   const [partNumber, setPartNumber] = useState('');
-  const [compatibleModels, setCompatibleModels] = useState('');
+  const [condition, setCondition] = useState<'GENUINE_USED_EU' | 'NEW_ORIGINAL' | 'REFURBISHED'>('GENUINE_USED_EU');
+  const [modelsList, setModelsList] = useState<string[]>([]);
+  const [customModel, setCustomModel] = useState('');
   const [tagsText, setTagsText] = useState('');
   const [priceToman, setPriceToman] = useState('14000000');
   const [compareAtPriceToman, setCompareAtPriceToman] = useState('');
@@ -67,18 +99,24 @@ export function WordPressProductEditor({
   const [isFeatured, setIsFeatured] = useState(true);
   const [isActive, setIsActive] = useState(true);
   const [shortDescFa, setShortDescFa] = useState('');
+  const [shortDescEn, setShortDescEn] = useState('');
   const [descriptionFa, setDescriptionFa] = useState('');
   const [descriptionEn, setDescriptionEn] = useState('');
   const [warrantyFa, setWarrantyFa] = useState('۴۸ ساعت مهلت تست فنی و تضمین اصالت');
+  const [warrantyEn, setWarrantyEn] = useState('48h Technical Test & Authenticity Guarantee');
   const [focusKeyword, setFocusKeyword] = useState('');
   const [seoTitleFa, setSeoTitleFa] = useState('');
   const [seoDescFa, setSeoDescFa] = useState('');
   const [featuredImageUrl, setFeaturedImageUrl] = useState('');
   const [featuredImageAlt, setFeaturedImageAlt] = useState('');
+  const [specsRows, setSpecsRows] = useState<SpecRow[]>([
+    { key: 'وضعیت قطعه', value: 'استوک اصلی اروپایی تست‌شده' },
+  ]);
   const [faqs, setFaqs] = useState<ProductFaqItem[]>([
     { question: 'آیا این قطعه استوک اصلی اروپایی و تست‌شده است؟', answer: 'بله، تمامی قطعات اسکانیاچی واردات مستقیم اروپا بوده و پیش از ارسال تست کامل می‌شوند.' },
   ]);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -89,7 +127,8 @@ export function WordPressProductEditor({
       setSlugEdited(true);
       setCategoryId(editingProduct.categoryId || editingProduct.category?.id || categories[0]?.id || '');
       setPartNumber(editingProduct.partNumber);
-      setCompatibleModels((editingProduct.compatibleModels || []).join(', '));
+      setCondition(editingProduct.condition || 'GENUINE_USED_EU');
+      setModelsList(editingProduct.compatibleModels || []);
       setTagsText((editingProduct.tags || []).join('، '));
       setPriceToman(String(editingProduct.priceToman));
       setCompareAtPriceToman(editingProduct.compareAtPriceToman ? String(editingProduct.compareAtPriceToman) : '');
@@ -98,15 +137,26 @@ export function WordPressProductEditor({
       setIsFeatured(Boolean(editingProduct.isFeatured));
       setIsActive(editingProduct.isActive !== false);
       setShortDescFa(editingProduct.shortDescFa || '');
+      setShortDescEn(editingProduct.shortDescEn || '');
       setDescriptionFa(editingProduct.descriptionFa || '');
       setDescriptionEn(editingProduct.descriptionEn || '');
       setWarrantyFa(editingProduct.warrantyFa || '۴۸ ساعت مهلت تست فنی و تضمین اصالت');
+      setWarrantyEn(editingProduct.warrantyEn || '48h Technical Test & Authenticity Guarantee');
       setFocusKeyword(editingProduct.focusKeyword || '');
       setSeoTitleFa(editingProduct.seoTitleFa || '');
       setSeoDescFa(editingProduct.seoDescFa || '');
       const primary = editingProduct.media?.find((m) => m.isPrimary) || editingProduct.media?.find((m) => m.type === 'IMAGE');
       setFeaturedImageUrl(primary?.url || '');
       setFeaturedImageAlt(primary?.altFa || editingProduct.titleFa);
+      if (editingProduct.specsJson && typeof editingProduct.specsJson === 'object') {
+        const entries = Object.entries(editingProduct.specsJson).map(([key, value]) => ({
+          key,
+          value: String(value),
+        }));
+        setSpecsRows(entries.length > 0 ? entries : []);
+      } else {
+        setSpecsRows([]);
+      }
       setFaqs(
         Array.isArray(editingProduct.faqsJson) && editingProduct.faqsJson.length > 0
           ? editingProduct.faqsJson
@@ -119,25 +169,46 @@ export function WordPressProductEditor({
 
   function resetCreateForm() {
     setTitleFa('');
+    setTitleEn('');
     setSlug('');
     setSlugEdited(false);
     setPartNumber('');
-    setCompatibleModels('');
+    setCondition('GENUINE_USED_EU');
+    setModelsList([]);
+    setCustomModel('');
     setTagsText('');
     setPriceToman('14000000');
     setCompareAtPriceToman('');
     setPartnerPriceToman('');
     setStockQty('3');
     setShortDescFa('');
+    setShortDescEn('');
     setDescriptionFa('');
+    setDescriptionEn('');
     setFocusKeyword('');
     setSeoTitleFa('');
     setSeoDescFa('');
     setFeaturedImageUrl('');
     setFeaturedImageAlt('');
+    setSpecsRows([{ key: 'وضعیت قطعه', value: 'استوک اصلی اروپایی تست‌شده' }]);
     setFaqs([
       { question: 'آیا این قطعه استوک اصلی اروپایی و تست‌شده است؟', answer: 'بله، تمامی قطعات اسکانیاچی واردات مستقیم اروپا بوده و پیش از ارسال تست کامل می‌شوند.' },
     ]);
+  }
+
+  function toggleModel(model: string) {
+    const clean = model.trim();
+    if (!clean) return;
+    setModelsList((prev) => (prev.includes(clean) ? prev.filter((m) => m !== clean) : [...prev, clean]));
+  }
+
+  function addCustomModel() {
+    const clean = customModel.trim();
+    if (!clean) return;
+    if (!modelsList.includes(clean)) {
+      setModelsList((prev) => [...prev, clean]);
+    }
+    setCustomModel('');
   }
 
   async function handleFeaturedUpload(file: File) {
@@ -176,6 +247,44 @@ export function WordPressProductEditor({
     }
   }
 
+  async function handleGalleryUpload(file: File) {
+    if (!editingProduct) {
+      showToast('ابتدا محصول را منتشر کنید، سپس تصاویر/ویدیوهای اضافی گالری را اضافه نمایید.');
+      return;
+    }
+    setUploadingGallery(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${API_BASE}/uploads/media`, {
+        method: 'POST',
+        credentials: 'include',
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.message || 'آپلود فایل ناموفق بود');
+        return;
+      }
+      const attachRes = await fetch(`${API_BASE}/admin/products/${editingProduct.id}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          ...data,
+          altFa: titleFa,
+          isPrimary: false,
+        }),
+      });
+      if (attachRes.ok) {
+        showToast(data.type === 'VIDEO' ? 'ویدیوی تست قطعه به گالری اضافه شد!' : 'عکس جدید به گالری محصول اضافه شد!');
+        onSaved();
+      }
+    } finally {
+      setUploadingGallery(false);
+    }
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -184,11 +293,13 @@ export function WordPressProductEditor({
         .split(/[،,]/)
         .map((t) => t.trim())
         .filter(Boolean);
-      const models = compatibleModels
-        .split(/[،,]/)
-        .map((m) => m.trim().toUpperCase())
-        .filter(Boolean);
       const cleanFaqs = faqs.filter((f) => f.question.trim() && f.answer.trim());
+      const specsObj: Record<string, string> = {};
+      for (const row of specsRows) {
+        if (row.key.trim() && row.value.trim()) {
+          specsObj[row.key.trim()] = row.value.trim();
+        }
+      }
 
       const payload = {
         categoryId: categoryId || categories[0]?.id,
@@ -196,12 +307,16 @@ export function WordPressProductEditor({
         titleEn: titleEn || undefined,
         slug: slug.trim() || toFinglishSlug(titleFa, partNumber),
         partNumber,
+        condition,
         shortDescFa,
+        shortDescEn: shortDescEn || undefined,
         descriptionFa: descriptionFa || shortDescFa || `${titleFa} — استوک اصلی اروپایی اسکانیا`,
         descriptionEn: descriptionEn || undefined,
         warrantyFa,
-        compatibleModels: models,
+        warrantyEn: warrantyEn || undefined,
+        compatibleModels: modelsList,
         tags,
+        specsJson: Object.keys(specsObj).length > 0 ? specsObj : null,
         faqsJson: cleanFaqs,
         focusKeyword,
         seoTitleFa: seoTitleFa || `خرید ${titleFa} | اسکانیاچی`,
@@ -255,10 +370,10 @@ export function WordPressProductEditor({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <div>
           <h2 className="text-base font-black">
-            {editingProduct ? `✏️ ویرایش کامل محصول: ${editingProduct.titleFa}` : '➕ افزودن محصول جدید (ویرایشگر حرفه‌ای مشابه وردپرس)'}
+            {editingProduct ? `ویرایش کامل محصول: ${editingProduct.titleFa}` : 'افزودن محصول جدید (ویرایشگر حرفه‌ای جامع)'}
           </h2>
           <p className="text-[11px] text-ink-muted">
-            شامل عکس شاخص و متن جایگزین، پیوند یکتای فینگلیش، کلیدواژه‌ی کانونی، توضیح متا، برچسب‌ها و سوالات متداول سئو
+            تغییر کامل نام، مدل‌های سازگار (R420، 340، S500 و...)، توضیحات، مشخصات فنی، عکس‌ها، ویدیو، قیمت و سئو
           </p>
         </div>
         {editingProduct && (
@@ -276,7 +391,7 @@ export function WordPressProductEditor({
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {/* Main Column (WordPress Content & SEO) */}
+        {/* Main Column */}
         <div className="space-y-4 lg:col-span-2">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
@@ -351,30 +466,126 @@ export function WordPressProductEditor({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold">مدل‌های سازگار (با ویرگول جدا کنید)</label>
-              <input
+              <label className="mb-1 block text-xs font-bold">وضعیت اصالت قطعه</label>
+              <select
+                value={condition}
+                onChange={(e) => setCondition(e.target.value as typeof condition)}
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+              >
+                <option value="GENUINE_USED_EU">استوک اصلی اروپایی (Genuine EU Used)</option>
+                <option value="NEW_ORIGINAL">نو اورجینال اسکانیا (New Original)</option>
+                <option value="REFURBISHED">سرویس‌شده / بازسازی‌شده (Refurbished)</option>
+              </select>
+            </div>
+
+            {/* Interactive Scania Compatible Models Picker (R420, 340, S500, etc.) */}
+            <div className="rounded-panel border border-blue-200 bg-scania-ice/50 p-3.5 sm:col-span-2 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-black text-scania-navy">
+                  مدل‌های سازگار اسکانیا (مثلاً R420، R450، 340، G410 و...)
+                </label>
+                {modelsList.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setModelsList([])}
+                    className="text-[11px] font-bold text-scania-red hover:underline"
+                  >
+                    پاک کردن همه
+                  </button>
+                )}
+              </div>
+
+              {/* Active Selected Chips */}
+              <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+                {modelsList.length === 0 ? (
+                  <span className="text-[11px] text-ink-muted">هنوز مدلی انتخاب نشده — از لیست زیر کلیک کنید یا مدل دلخواه بنویسید:</span>
+                ) : (
+                  modelsList.map((m) => (
+                    <span
+                      key={m}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-scania-blue px-2.5 py-1 font-mono text-[11px] font-extrabold text-white"
+                    >
+                      {m}
+                      <button type="button" onClick={() => toggleModel(m)} className="text-blue-100 hover:text-white">
+                        ×
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+
+              {/* One-Click Presets */}
+              <div className="flex flex-wrap gap-1.5 border-t border-blue-200/70 pt-2">
+                {SCANIA_MODEL_PRESETS.map((preset) => {
+                  const active = modelsList.includes(preset);
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => toggleModel(preset)}
+                      className={`rounded-lg border px-2 py-0.5 font-mono text-[11px] font-bold transition ${
+                        active
+                          ? 'border-scania-blue bg-scania-navy text-white'
+                          : 'border-line bg-white text-scania-navy hover:border-scania-blue'
+                      }`}
+                    >
+                      {active ? `✓ ${preset}` : `+ ${preset}`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Model Input */}
+              <div className="flex gap-2">
+                <input
+                  value={customModel}
+                  onChange={(e) => setCustomModel(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addCustomModel();
+                    }
+                  }}
+                  placeholder="افزودن مدل دلخواه (مثلاً R560، G380، سری ۴ و...)"
+                  className="flex-1 rounded-xl border border-line bg-white px-3 py-1.5 text-xs text-ink"
+                />
+                <button
+                  type="button"
+                  onClick={addCustomModel}
+                  className="rounded-xl bg-scania-navy px-3.5 py-1.5 text-xs font-bold text-white hover:bg-scania-blue"
+                >
+                  + افزودن مدل
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold">توضیح کوتاه محصول (فارسی)</label>
+              <textarea
+                rows={2}
+                value={shortDescFa}
+                onChange={(e) => setShortDescFa(e.target.value)}
+                placeholder="خلاصه ۲ خطی که کنار قیمت و بالای صفحه محصول دیده می‌شود..."
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold">Short Description (English — اختیاری)</label>
+              <textarea
                 dir="ltr"
-                value={compatibleModels}
-                onChange={(e) => setCompatibleModels(e.target.value)}
-                placeholder="R450, R440, S500, G410"
-                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-left font-mono text-xs text-ink"
+                rows={2}
+                value={shortDescEn}
+                onChange={(e) => setShortDescEn(e.target.value)}
+                placeholder="Brief 2-line summary shown in English mode..."
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-left text-xs text-ink"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold">توضیح کوتاه محصول (Short Description)</label>
-            <textarea
-              rows={2}
-              value={shortDescFa}
-              onChange={(e) => setShortDescFa(e.target.value)}
-              placeholder="خلاصه ۲ خطی که کنار قیمت و بالای صفحه محصول دیده می‌شود..."
-              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold">توضیح بلند و مشخصات کامل (Long Description) *</label>
+            <label className="mb-1 block text-xs font-bold">توضیح بلند و مشخصات کامل (فارسی) *</label>
             <textarea
               required
               rows={4}
@@ -386,7 +597,7 @@ export function WordPressProductEditor({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold">توضیح انگلیسی محصول (English Description — اختیاری)</label>
+            <label className="mb-1 block text-xs font-bold">توضیح بلند انگلیسی (English Description — اختیاری)</label>
             <textarea
               dir="ltr"
               rows={2}
@@ -397,9 +608,54 @@ export function WordPressProductEditor({
             />
           </div>
 
+          {/* Technical Specifications Key-Value Table */}
+          <div className="rounded-panel border border-line bg-surface-canvas p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-black text-scania-navy">جدول مشخصات فنی قطعه (قابل ویرایش ردیف‌به‌ردیف)</h3>
+              <button
+                type="button"
+                onClick={() => setSpecsRows([...specsRows, { key: '', value: '' }])}
+                className="rounded-full bg-scania-navy px-3 py-1 text-[11px] font-bold text-white"
+              >
+                + افزودن مشخصه
+              </button>
+            </div>
+            {specsRows.map((row, idx) => (
+              <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-white p-2 sm:grid-cols-12">
+                <input
+                  value={row.key}
+                  onChange={(e) => {
+                    const next = [...specsRows];
+                    next[idx] = { ...next[idx], key: e.target.value };
+                    setSpecsRows(next);
+                  }}
+                  placeholder="عنوان مشخصه (مثلاً: نوع سوکت)"
+                  className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink sm:col-span-5"
+                />
+                <input
+                  value={row.value}
+                  onChange={(e) => {
+                    const next = [...specsRows];
+                    next[idx] = { ...next[idx], value: e.target.value };
+                    setSpecsRows(next);
+                  }}
+                  placeholder="مقدار (مثلاً: ۳ پین فابریک)"
+                  className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink sm:col-span-6"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSpecsRows(specsRows.filter((_, i) => i !== idx))}
+                  className="rounded-lg bg-red-50 px-2 py-1 text-xs font-bold text-scania-red sm:col-span-1"
+                >
+                  حذف
+                </button>
+              </div>
+            ))}
+          </div>
+
           {/* Yoast-style SEO Box */}
           <div className="rounded-panel border border-blue-200 bg-scania-ice/60 p-4 space-y-3">
-            <h3 className="text-xs font-black text-scania-navy">🔍 تنظیمات حرفه‌ای سئو (مشابه Yoast / RankMath)</h3>
+            <h3 className="text-xs font-black text-scania-navy">تنظیمات حرفه‌ای سئو (مشابه Yoast / RankMath)</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] font-bold text-ink-soft">کلیدواژه‌ی کانونی (Focus Keyword)</label>
@@ -438,7 +694,7 @@ export function WordPressProductEditor({
           {/* Product FAQs */}
           <div className="rounded-panel border border-line bg-surface-canvas p-4 space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black text-scania-navy">❓ سوالات متداول اختصاصی محصول (با Schema سئو گوگل)</h3>
+              <h3 className="text-xs font-black text-scania-navy">سوالات متداول اختصاصی محصول (با Schema سئو گوگل)</h3>
               <button
                 type="button"
                 onClick={() => setFaqs([...faqs, { question: '', answer: '' }])}
@@ -481,10 +737,10 @@ export function WordPressProductEditor({
           </div>
         </div>
 
-        {/* Sidebar Column (Category, Price, Stock, Featured Image, Tags) */}
+        {/* Sidebar Column */}
         <div className="space-y-4">
           <div className="rounded-panel border border-line bg-surface-canvas p-4 space-y-3">
-            <h3 className="text-xs font-black text-scania-navy">📂 دسته‌بندی و برچسب‌ها</h3>
+            <h3 className="text-xs font-black text-scania-navy">دسته‌بندی و برچسب‌ها</h3>
             <div>
               <label className="mb-1 block text-[11px] font-bold">انتخاب دسته‌بندی *</label>
               <select
@@ -511,7 +767,7 @@ export function WordPressProductEditor({
           </div>
 
           <div className="rounded-panel border border-line bg-surface-canvas p-4 space-y-3">
-            <h3 className="text-xs font-black text-scania-navy">💰 قیمت‌گذاری و موجودی انبار</h3>
+            <h3 className="text-xs font-black text-scania-navy">قیمت‌گذاری و موجودی انبار</h3>
             <div>
               <label className="mb-1 block text-[11px] font-bold">قیمت عادی (تومان) *</label>
               <input
@@ -578,7 +834,7 @@ export function WordPressProductEditor({
           </div>
 
           <div className="rounded-panel border border-line bg-surface-canvas p-4 space-y-3">
-            <h3 className="text-xs font-black text-scania-navy">🖼️ عکس شاخص (در قالب رسمی اسکانیاچی)</h3>
+            <h3 className="text-xs font-black text-scania-navy">عکس شاخص و گالری تصاویر / ویدیوی تست</h3>
             {featuredImageUrl && (
               <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-xl border border-blue-200 bg-gradient-to-b from-white to-scania-ice p-2">
                 <img
@@ -592,7 +848,7 @@ export function WordPressProductEditor({
               </div>
             )}
             <label className="block cursor-pointer rounded-xl border border-dashed border-scania-blue bg-white px-3 py-2.5 text-center text-xs font-bold text-scania-blue hover:bg-scania-ice">
-              {uploadingImg ? 'در حال آپلود...' : 'انتخاب و آپلود عکس شاخص'}
+              {uploadingImg ? 'در حال آپلود...' : 'انتخاب / تغییر عکس شاخص'}
               <input
                 type="file"
                 accept="image/*"
@@ -603,6 +859,22 @@ export function WordPressProductEditor({
                 }}
               />
             </label>
+
+            {editingProduct && (
+              <label className="block cursor-pointer rounded-xl border border-dashed border-scania-navy/40 bg-white px-3 py-2 text-center text-[11px] font-bold text-scania-navy hover:bg-scania-ice">
+                {uploadingGallery ? 'در حال آپلود فایل گالری...' : '+ افزودن عکس بیشتر یا ویدیوی تست (MP4)'}
+                <input
+                  type="file"
+                  accept="image/*,video/mp4,video/webm"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleGalleryUpload(f);
+                  }}
+                />
+              </label>
+            )}
+
             {editingProduct?.media && editingProduct.media.length > 0 && (
               <div className="space-y-1.5 border-t border-line pt-2.5">
                 <span className="block text-[11px] font-bold text-ink-soft">
@@ -650,10 +922,19 @@ export function WordPressProductEditor({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-bold">گارانتی / مهلت تست</label>
+              <label className="mb-1 block text-[11px] font-bold">گارانتی / مهلت تست (فارسی)</label>
               <input
                 value={warrantyFa}
                 onChange={(e) => setWarrantyFa(e.target.value)}
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold">Warranty (English — اختیاری)</label>
+              <input
+                dir="ltr"
+                value={warrantyEn}
+                onChange={(e) => setWarrantyEn(e.target.value)}
                 className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
               />
             </div>

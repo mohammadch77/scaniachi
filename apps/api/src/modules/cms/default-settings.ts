@@ -1,8 +1,18 @@
 export const DEFAULT_SITE_SETTINGS = {
   phones: [
     { labelFa: 'جوادزاده', labelEn: 'Javadzadeh', number: '09153441442' },
-    { labelFa: 'همایونفر', labelEn: 'Homayounfar', number: '09153528042' },
   ],
+  header: {
+    logoUrl: '/images/brand/logo-wordmark.jpg',
+    brandNameFa: 'اسکانیاچی',
+    brandNameEn: 'ScaniaChi',
+    supportLabelFa: 'مشاوره:',
+    supportLabelEn: 'Support:',
+    searchPlaceholderFa: 'جستجو با نام قطعه، شماره فنی (مثلاً 1859661) یا مدل اسکانیا...',
+    searchPlaceholderEn: 'Search part name, OEM code (e.g. 1859661) or Scania model...',
+    missingPartBtnFa: '+ استعلام قطعه‌ی ناموجود',
+    missingPartBtnEn: '+ Missing Part Inquiry',
+  },
   heroBanner: {
     badgeFa: 'واردکننده‌ی مستقیم قطعات اصلی و استوک اروپایی اسکانیا',
     badgeEn: 'Direct Importer of Genuine European Used Scania Parts',
@@ -13,12 +23,45 @@ export const DEFAULT_SITE_SETTINGS = {
     subtitleEn:
       'Specialized hub for Scania R, S, G & P series ECU boards, cabin switches, sensors and genuine European used parts with live USD pricing.',
     imageUrl: '/images/brand/logo-emblem.jpg',
+    bgImageUrl: '/images/brand/hero-scania-truck.jpg',
+    bgOpacity: 0.28,
+    showEmblem: true,
     primaryBtnTextFa: 'مشاهده‌ی قطعات موجود',
     primaryBtnTextEn: 'Browse Available Parts',
     primaryBtnUrl: '/category/all',
     secondaryBtnTextFa: 'استعلام قطعه‌ی ناموجود',
     secondaryBtnTextEn: 'Inquire Missing Part',
     secondaryBtnUrl: '/request-part',
+  },
+  homeSections: {
+    latestTitleFa: 'جدیدترین قطعات',
+    latestHighlightFa: 'استوک اروپایی اسکانیا',
+    latestTitleEn: 'Latest',
+    latestHighlightEn: 'Genuine European Scania Parts',
+    categoriesTitleFa: 'دسته‌بندی‌های',
+    categoriesHighlightFa: 'تخصصی قطعات اسکانیا',
+    categoriesTitleEn: 'Scania',
+    categoriesHighlightEn: 'Specialized Categories',
+    missingCtaTitleFa: 'قطعه‌ی مورد نظرتان را با شماره‌ی فنی پیدا نکردید؟',
+    missingCtaTitleEn: "Couldn't find your Scania part by OEM number?",
+    missingCtaSubtitleFa:
+      'نام قطعه، شماره‌ی فنی (Part Number) یا مدل اسکانیا را ثبت کنید تا تیم تأمین اسکانیاچی از انبار اصلی بررسی کرده و به شما اطلاع دهد.',
+    missingCtaSubtitleEn:
+      'Submit the part name, OEM Part Number, or truck model so our sourcing team checks our central warehouse and contacts you.',
+    missingCtaBtnFa: 'ثبت درخواست قطعه‌ی ناموجود',
+    missingCtaBtnEn: 'Submit Missing Part Inquiry',
+    trustItemsFa: [
+      { icon: 'shield', title: 'تضمین اصالت اروپایی', desc: 'استوک اصلی تست‌شده با مهلت تست فنی' },
+      { icon: 'truck', title: 'ارسال فوری به سراسر کشور', desc: 'باربری مطمئن، تیپاکس و تحویل حضوری' },
+      { icon: 'video', title: 'تصویر و ویدیوی واقعی', desc: 'مشاهده‌ی دقیق قطعه پیش از خرید' },
+      { icon: 'phone', title: 'مشاوره‌ی تخصصی اسکانیا', desc: 'تطبیق شماره‌ی فنی با شاسی کامیون شما' },
+    ],
+    trustItemsEn: [
+      { icon: 'shield', title: 'Genuine EU Authenticity', desc: 'Factory-sealed & tested European parts' },
+      { icon: 'truck', title: 'Fast Nationwide Dispatch', desc: 'Express courier, freight & local pickup' },
+      { icon: 'video', title: 'Real Photos & Test Video', desc: 'Inspect the exact part before ordering' },
+      { icon: 'phone', title: 'Scania Technical Support', desc: 'VIN & OEM part number verification' },
+    ],
   },
   discountCard: {
     enabled: true,
@@ -82,6 +125,7 @@ export const DEFAULT_SITE_SETTINGS = {
       btnTextFa: 'عضویت در کانال',
       btnTextEn: 'Join Channel',
       url: 'https://t.me/scaniachi',
+      handle: 't.me/scaniachi',
     },
     instagram: {
       titleFa: 'صفحه‌ی اینستاگرام اسکانیاچی (@scania.chi)',
@@ -91,15 +135,29 @@ export const DEFAULT_SITE_SETTINGS = {
       btnTextFa: 'مشاهده‌ی صفحه',
       btnTextEn: 'Visit Page',
       url: 'https://instagram.com/scania.chi',
+      handle: '@scania.chi',
     },
+  },
+  floatingContact: {
+    enabled: true,
+    showWhatsapp: true,
+    whatsappNumber: '09153441442',
+    showInstagram: true,
+    instagramUrl: 'https://instagram.com/scania.chi',
+    showPhone: true,
+    phoneNumber: '09153441442',
   },
   aboutPage: {
     titleFa: 'درباره‌ی مجموعه‌ی اسکانیاچی',
     titleEn: 'About ScaniaChi',
+    subtitleFa: 'واردکننده‌ی مستقیم قطعات اصلی و استوک اروپایی کامیون‌های اسکانیا',
+    subtitleEn: 'Direct Importer of Genuine European Used Scania Parts',
     bodyFa:
       'مجموعه‌ی اسکانیاچی با تمرکز تخصصی بر تأمین قطعات استوک اصلی اروپایی کامیون‌ها و کشنده‌های اسکانیا (سری‌های R، S، G، P و اتوبوس‌های ۱۲ و ۱۳ لیتری)، تمامی قطعات را پیش از عرضه از نظر سلامت ظاهری، پلمپ غیرتعمیری و تست فنی روی میز تست و دیاگ بررسی می‌کند.\n\nهدف ما حذف واسطه‌ها، ارائه‌ی تصویر و ویدیوی واقعی از هر قطعه پیش از خرید، شفافیت کامل در قیمت‌گذاری بر پایه‌ی نرخ لحظه‌ای ارز و ارسال سریع و مطمئن به سراسر کشور است.',
     bodyEn:
       'ScaniaChi specializes in sourcing genuine European used parts for Scania trucks and buses (R, S, G, P series). Every ECU, sensor, and cabin module is inspected for factory seals and tested prior to listing.\n\nOur mission is direct import without middlemen, real photos and test videos before purchase, transparent live USD pricing, and fast nationwide dispatch.',
+    highlightsFa: ['تضمین پلمپ و اصالت', 'ویدیوی واقعی تست سلامت', 'ارسال سریع به سراسر کشور'],
+    highlightsEn: ['Factory Seal Guarantee', 'Real Test Videos', 'Fast Nationwide Dispatch'],
   },
   contactPage: {
     titleFa: 'تماس با اسکانیاچی و مشاوره‌ی فنی رایگان',
@@ -108,11 +166,56 @@ export const DEFAULT_SITE_SETTINGS = {
       'پیش از خرید قطعات حساس مانند بردهای ECU، کوآردیناتور و سنسورها می‌توانید شماره‌ی شاسی (VIN) یا شماره‌ی فنی قطعه‌ی خود را برای کارشناسان اسکانیاچی ارسال کنید تا تطبیق ۱۰۰٪ انجام شود.',
     bodyEn:
       'Before ordering sensitive electronics such as ECUs, coordinators, or sensors, share your VIN or OEM part number with our technical team for 100% compatibility verification.',
-    addressFa: 'دفتر مرکزی و انبار اسکانیاچی — ارسال فوری به سراسر کشور',
-    addressEn: 'ScaniaChi Central Warehouse — Fast Nationwide Dispatch',
+    addressFa: 'شهرک صنعتی طرق، خیابان پیشه، نبش پیشه ۴',
+    addressEn: 'Torogh Industrial Town, Pisheh St., Corner of Pisheh 4',
     workHoursFa: 'شنبه تا پنج‌شنبه: ۹ صبح تا ۷ عصر (پاسخ‌گویی تلفنی و تلگرام)',
     workHoursEn: 'Saturday – Thursday: 9:00 AM – 7:00 PM',
+  },
+  footer: {
+    logoUrl: '/images/brand/logo-wordmark.jpg',
+    aboutTextFa:
+      'مجموعه‌ی اسکانیاچی، واردکننده و عرضه‌کننده‌ی تخصصی بردهای الکترونیکی، کلیدهای داشبورد، سنسورها و لوازم استوک اصلی اروپایی اسکانیا با تست سلامت و ارسال سریع به سراسر کشور.',
+    aboutTextEn:
+      'ScaniaChi is a specialized importer of genuine European used Scania ECUs, cabin switches, sensors, and drivetrain parts with technical testing and fast dispatch.',
+    categoriesColTitleFa: 'دسته‌بندی قطعات',
+    categoriesColTitleEn: 'Parts Categories',
+    linksColTitleFa: 'خدمات و صفحات سایت',
+    linksColTitleEn: 'Services & Pages',
+    contactColTitleFa: 'راه‌های ارتباط مستقیم',
+    contactColTitleEn: 'Direct Contact',
+    copyrightFa: '© تمامی حقوق برای فروشگاه آنلاین قطعات استوک اسکانیاچی محفوظ است.',
+    copyrightEn: '© All rights reserved for ScaniaChi Genuine Scania Parts.',
+    developerCreditFa: 'سن استدیو (scenestudio.ir)',
+    developerCreditEn: 'Scene Studio (scenestudio.ir)',
   },
 };
 
 export type SiteSettingsMap = typeof DEFAULT_SITE_SETTINGS;
+
+export function mergeSiteSettings(raw?: Record<string, unknown> | null): SiteSettingsMap {
+  if (!raw || typeof raw !== 'object') return DEFAULT_SITE_SETTINGS;
+  const merged: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
+  for (const key of Object.keys(DEFAULT_SITE_SETTINGS)) {
+    const defVal = (DEFAULT_SITE_SETTINGS as Record<string, unknown>)[key];
+    const incVal = raw[key];
+    if (incVal === undefined || incVal === null) continue;
+    if (Array.isArray(defVal)) {
+      merged[key] = Array.isArray(incVal) ? incVal : defVal;
+    } else if (typeof defVal === 'object' && defVal !== null && typeof incVal === 'object' && !Array.isArray(incVal)) {
+      const outObj: Record<string, unknown> = { ...(defVal as Record<string, unknown>) };
+      for (const [subK, subV] of Object.entries(incVal as Record<string, unknown>)) {
+        if (subV === undefined || subV === null) continue;
+        const defSub = outObj[subK];
+        if (typeof defSub === 'object' && defSub !== null && !Array.isArray(defSub) && typeof subV === 'object' && !Array.isArray(subV)) {
+          outObj[subK] = { ...(defSub as Record<string, unknown>), ...(subV as Record<string, unknown>) };
+        } else {
+          outObj[subK] = subV;
+        }
+      }
+      merged[key] = outObj;
+    } else {
+      merged[key] = incVal;
+    }
+  }
+  return merged as SiteSettingsMap;
+}

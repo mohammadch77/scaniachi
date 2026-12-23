@@ -48,7 +48,6 @@ export const SITE_BRAND = {
   taglineEn: 'Genuine European Used Scania Truck Parts Store',
   phones: [
     { labelFa: 'جوادزاده', labelEn: 'Javadzadeh', number: '09153441442' },
-    { labelFa: 'همایونفر', labelEn: 'Homayounfar', number: '09153528042' },
   ],
   telegramUrl: 'https://t.me/scaniachi',
   telegramHandle: 't.me/scaniachi',

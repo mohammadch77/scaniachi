@@ -3,16 +3,29 @@
 import React from 'react';
 import Link from 'next/link';
 import { SITE_BRAND } from '@scaniachi/shared';
-import { AppIcon } from '@/components/icons';
+import {
+  AppIcon,
+  BrandInstagramIcon,
+  BrandTelegramIcon,
+  BrandWhatsAppIcon,
+} from '@/components/icons';
 import { FALLBACK_CATEGORIES } from '@/lib/api/client';
 import { useStore } from '@/context/store-context';
 
 export function SiteFooter() {
   const { isEn, settings, categories: ctxCats } = useStore();
   const cats = ctxCats.length > 0 ? ctxCats : FALLBACK_CATEGORIES;
-  const phones = settings.phones?.length ? settings.phones : SITE_BRAND.phones;
+  const phones = (settings.phones?.length ? settings.phones : SITE_BRAND.phones).filter((p) => p.number?.trim());
   const tg = settings.socialBanners?.telegram;
   const ig = settings.socialBanners?.instagram;
+  const ft = settings.footer;
+  const fc = settings.floatingContact;
+  const address = isEn ? settings.contactPage.addressEn : settings.contactPage.addressFa;
+
+  const primaryPhone = phones[0]?.number || '09153441442';
+  const waPhone = (fc?.whatsappNumber || primaryPhone).replace(/\D/g, '').replace(/^0/, '');
+  const callPhone = fc?.phoneNumber || primaryPhone;
+  const igUrl = fc?.instagramUrl || ig?.url || SITE_BRAND.instagramUrl;
 
   return (
     <>
@@ -22,21 +35,25 @@ export function SiteFooter() {
             <div>
               <div className="mb-3 inline-block rounded-xl bg-white px-3.5 py-2">
                 <img
-                  src="/images/brand/logo-wordmark.jpg"
-                  alt={isEn ? 'ScaniaChi' : 'اسکانیاچی'}
+                  src={ft.logoUrl || '/images/brand/logo-wordmark.jpg'}
+                  alt={isEn ? settings.header.brandNameEn : settings.header.brandNameFa}
                   className="h-9 w-auto object-contain"
                 />
               </div>
               <p className="text-xs leading-7 text-blue-200">
-                {isEn
-                  ? 'ScaniaChi is a specialized importer of genuine European used Scania ECUs, cabin switches, sensors, and drivetrain parts with technical testing and fast dispatch.'
-                  : 'مجموعه‌ی اسکانیاچی، واردکننده و عرضه‌کننده‌ی تخصصی بردهای الکترونیکی، کلیدهای داشبورد، سنسورها و لوازم استوک اصلی اروپایی اسکانیا با تست سلامت و ارسال سریع به سراسر کشور.'}
+                {isEn ? ft.aboutTextEn : ft.aboutTextFa}
               </p>
+              {address && (
+                <p className="mt-3 text-[11px] leading-6 text-blue-300">
+                  <strong className="text-white">{isEn ? 'Office: ' : 'نشانی دفتر: '}</strong>
+                  {address}
+                </p>
+              )}
             </div>
 
             <div>
               <h3 className="mb-3 text-sm font-black text-white">
-                {isEn ? 'Parts Categories' : 'دسته‌بندی قطعات'}
+                {isEn ? ft.categoriesColTitleEn : ft.categoriesColTitleFa}
               </h3>
               <ul className="space-y-2 text-xs text-blue-200">
                 {cats.map((c) => (
@@ -51,7 +68,7 @@ export function SiteFooter() {
 
             <div>
               <h3 className="mb-3 text-sm font-black text-white">
-                {isEn ? 'Services & Pages' : 'خدمات و صفحات سایت'}
+                {isEn ? ft.linksColTitleEn : ft.linksColTitleFa}
               </h3>
               <ul className="space-y-2 text-xs text-blue-200">
                 <li>
@@ -89,7 +106,7 @@ export function SiteFooter() {
 
             <div>
               <h3 className="mb-3 text-sm font-black text-white">
-                {isEn ? 'Direct Contact' : 'راه‌های ارتباط مستقیم'}
+                {isEn ? ft.contactColTitleEn : ft.contactColTitleFa}
               </h3>
               <ul className="space-y-2.5 text-xs text-blue-200">
                 {phones.map((p) => (
@@ -102,15 +119,15 @@ export function SiteFooter() {
                   </li>
                 ))}
                 <li className="flex items-center gap-2">
-                  <AppIcon name="send" size={14} className="text-scania-sky" />
+                  <BrandTelegramIcon size={15} className="text-[#29B6F6]" />
                   <a href={tg?.url || SITE_BRAND.telegramUrl} target="_blank" rel="noreferrer" dir="ltr" className="font-mono text-white hover:underline">
-                    {SITE_BRAND.telegramHandle}
+                    {tg?.handle || SITE_BRAND.telegramHandle}
                   </a>
                 </li>
                 <li className="flex items-center gap-2">
-                  <AppIcon name="sparkles" size={14} className="text-scania-sky" />
+                  <BrandInstagramIcon size={15} className="text-pink-400" />
                   <a href={ig?.url || SITE_BRAND.instagramUrl} target="_blank" rel="noreferrer" dir="ltr" className="font-mono text-white hover:underline">
-                    {SITE_BRAND.instagramHandle}
+                    {ig?.handle || SITE_BRAND.instagramHandle}
                   </a>
                 </li>
               </ul>
@@ -118,38 +135,54 @@ export function SiteFooter() {
           </div>
 
           <div className="flex flex-col items-center justify-between gap-2 pt-5 text-[11px] text-blue-300 sm:flex-row">
-            <span>
-              {isEn
-                ? '© All rights reserved for ScaniaChi Genuine Scania Parts.'
-                : '© تمامی حقوق برای فروشگاه آنلاین قطعات استوک اسکانیاچی محفوظ است.'}
-            </span>
+            <span>{isEn ? ft.copyrightEn : ft.copyrightFa}</span>
             <span>
               {isEn ? 'Engineered by ' : 'طراحی و توسعه‌ی اختصاصی توسط '}
-              <strong className="text-white">{isEn ? SITE_BRAND.developerCreditEn : SITE_BRAND.developerCredit}</strong>
+              <strong className="text-white">{isEn ? ft.developerCreditEn : ft.developerCreditFa}</strong>
             </span>
           </div>
         </div>
       </footer>
 
-      {/* Floating Quick Consultation Dock */}
-      <div className="fixed bottom-16 left-3 z-30 flex flex-col gap-2 md:bottom-6 md:left-4">
-        <a
-          href={`https://wa.me/98${(phones[0]?.number || '09153441442').replace(/^0/, '')}`}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="WhatsApp"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-float transition hover:scale-105 hover:bg-emerald-700 md:h-11 md:w-11"
-        >
-          <AppIcon name="whatsapp" size={18} />
-        </a>
-        <a
-          href={`tel:${phones[0]?.number || '09153441442'}`}
-          aria-label="Call ScaniaChi"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-scania-blue text-white shadow-float transition hover:scale-105 hover:bg-scania-blueHover md:h-11 md:w-11"
-        >
-          <AppIcon name="phone" size={17} />
-        </a>
-      </div>
+      {/* Floating Quick Consultation Dock (Bottom-Left with Official WhatsApp, Instagram & Call Logos) */}
+      {fc?.enabled !== false && (
+        <div className="fixed bottom-16 left-3 z-30 flex flex-col gap-2.5 md:bottom-6 md:left-4">
+          {fc?.showWhatsapp !== false && (
+            <a
+              href={`https://wa.me/98${waPhone}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="WhatsApp"
+              title="WhatsApp"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#25D366] text-white shadow-float ring-2 ring-white/80 transition hover:scale-110 hover:bg-[#1fb857] md:h-12 md:w-12"
+            >
+              <BrandWhatsAppIcon size={24} />
+            </a>
+          )}
+          {fc?.showInstagram !== false && (
+            <a
+              href={igUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Instagram"
+              title="Instagram"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white shadow-float ring-2 ring-white/80 transition hover:scale-110 md:h-12 md:w-12"
+            >
+              <BrandInstagramIcon size={21} />
+            </a>
+          )}
+          {fc?.showPhone !== false && (
+            <a
+              href={`tel:${callPhone}`}
+              aria-label={isEn ? 'Call ScaniaChi' : 'تماس مستقیم با اسکانیاچی'}
+              title={isEn ? 'Call ScaniaChi' : 'تماس مستقیم'}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-scania-blue text-white shadow-float ring-2 ring-white/80 transition hover:scale-110 hover:bg-scania-blueHover md:h-12 md:w-12"
+            >
+              <AppIcon name="phone" size={19} />
+            </a>
+          )}
+        </div>
+      )}
     </>
   );
 }

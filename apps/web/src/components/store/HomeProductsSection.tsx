@@ -6,8 +6,9 @@ import type { ProductDto } from '@/lib/api/types';
 import { useStore } from '@/context/store-context';
 
 export function HomeProductsSection({ products }: { products: ProductDto[] }) {
-  const { isEn } = useStore();
+  const { isEn, settings } = useStore();
   const [tab, setTab] = useState<'all' | 'ecu' | 'sale' | 'video'>('all');
+  const hs = settings.homeSections;
 
   const filtered = products.filter((p) => {
     if (tab === 'ecu') return p.category?.slug === 'scania-ecu-board' || p.category?.slug === 'scania-sensors' || p.category?.slug === 'scania-steering-sensors';
@@ -17,16 +18,18 @@ export function HomeProductsSection({ products }: { products: ProductDto[] }) {
   });
 
   return (
-    <section className="mb-10 sm:mb-12">
+    <section className="mb-8 sm:mb-10">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 sm:mb-5">
         <h2 className="text-lg font-black text-scania-navy sm:text-xl">
           {isEn ? (
             <>
-              Latest <span className="text-scania-blue">Genuine European Scania Parts</span>
+              {hs.latestTitleEn}{' '}
+              <span className="text-scania-blue">{hs.latestHighlightEn}</span>
             </>
           ) : (
             <>
-              جدیدترین قطعات <span className="text-scania-blue">استوک اروپایی اسکانیا</span>
+              {hs.latestTitleFa}{' '}
+              <span className="text-scania-blue">{hs.latestHighlightFa}</span>
             </>
           )}
         </h2>

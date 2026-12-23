@@ -37,7 +37,8 @@ export function SiteHeader() {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const cats = ctxCategories.length > 0 ? ctxCategories : FALLBACK_CATEGORIES;
-  const phones = settings.phones?.length ? settings.phones : SITE_BRAND.phones;
+  const phones = (settings.phones?.length ? settings.phones : SITE_BRAND.phones).filter((p) => p.number?.trim());
+  const hdr = settings.header;
 
   async function handleSearchChange(val: string) {
     setQuery(val);
@@ -73,7 +74,7 @@ export function SiteHeader() {
             <div className="flex min-w-0 items-center gap-3">
               <span className="inline-flex items-center gap-1 truncate">
                 <AppIcon name="phone" size={12} className="shrink-0 text-scania-sky" />
-                <span className="hidden lg:inline">{isEn ? 'Support:' : 'مشاوره:'}</span>
+                <span className="hidden lg:inline">{isEn ? hdr.supportLabelEn : hdr.supportLabelFa}</span>
                 {phones.slice(0, 2).map((p, idx) => (
                   <React.Fragment key={p.number}>
                     {idx > 0 && <span className="hidden md:inline text-blue-400">|</span>}
@@ -138,10 +139,10 @@ export function SiteHeader() {
               <AppIcon name="menu" size={19} />
             </button>
 
-            <Link href="/" className="flex shrink-0 items-center" aria-label={isEn ? SITE_BRAND.nameEn : SITE_BRAND.nameFa}>
+            <Link href="/" className="flex shrink-0 items-center" aria-label={isEn ? hdr.brandNameEn : hdr.brandNameFa}>
               <img
-                src="/images/brand/logo-wordmark.jpg"
-                alt={isEn ? SITE_BRAND.nameEn : SITE_BRAND.nameFa}
+                src={hdr.logoUrl || '/images/brand/logo-wordmark.jpg'}
+                alt={isEn ? hdr.brandNameEn : hdr.brandNameFa}
                 className="h-8 w-auto object-contain mix-blend-multiply sm:h-10"
               />
             </Link>
@@ -158,11 +159,7 @@ export function SiteHeader() {
               onChange={(e) => handleSearchChange(e.target.value)}
               onFocus={() => suggestions.length > 0 && setOpenSuggest(true)}
               onBlur={() => setTimeout(() => setOpenSuggest(false), 180)}
-              placeholder={
-                isEn
-                  ? 'Search part name, OEM code (e.g. 1859661) or Scania model...'
-                  : 'جستجو با نام قطعه، شماره فنی (مثلاً 1859661) یا مدل اسکانیا...'
-              }
+              placeholder={isEn ? hdr.searchPlaceholderEn : hdr.searchPlaceholderFa}
               className={`w-full rounded-full border border-line bg-surface-canvas py-2 text-xs text-ink outline-none transition focus:border-scania-blue focus:bg-white focus:ring-4 focus:ring-scania-blue/10 ${
                 isEn ? 'pl-10 pr-4' : 'pl-4 pr-10'
               }`}
@@ -322,7 +319,7 @@ export function SiteHeader() {
               href="/request-part"
               className="shrink-0 rounded-full border border-blue-200 bg-scania-ice px-3 py-1 text-[11px] font-extrabold text-scania-blue transition hover:bg-scania-blue hover:text-white"
             >
-              {isEn ? '+ Missing Part Inquiry' : '+ استعلام قطعه‌ی ناموجود'}
+              {isEn ? hdr.missingPartBtnEn : hdr.missingPartBtnFa}
             </Link>
           </div>
 

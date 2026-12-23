@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -83,6 +84,11 @@ export class AdminCreateProductDto {
   warrantyFa?: string;
 
   @IsOptional()
+  @IsString()
+  @Length(0, 160)
+  warrantyEn?: string;
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   compatibleModels?: string[];
@@ -94,9 +100,28 @@ export class AdminCreateProductDto {
 
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
+  tagsEn?: string[];
+
+  @IsOptional()
+  @IsObject()
+  specsJson?: Record<string, string>;
+
+  @IsOptional()
+  @IsObject()
+  specsEnJson?: Record<string, string>;
+
+  @IsOptional()
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ProductFaqItemDto)
   faqsJson?: ProductFaqItemDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProductFaqItemDto)
+  faqsEnJson?: ProductFaqItemDto[];
 
   @IsOptional()
   @IsString()
@@ -211,6 +236,11 @@ export class AdminUpdateProductDto {
   warrantyFa?: string | null;
 
   @IsOptional()
+  @IsString()
+  @Length(0, 160)
+  warrantyEn?: string | null;
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   compatibleModels?: string[];
@@ -222,9 +252,28 @@ export class AdminUpdateProductDto {
 
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
+  tagsEn?: string[];
+
+  @IsOptional()
+  @IsObject()
+  specsJson?: Record<string, string> | null;
+
+  @IsOptional()
+  @IsObject()
+  specsEnJson?: Record<string, string> | null;
+
+  @IsOptional()
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ProductFaqItemDto)
   faqsJson?: ProductFaqItemDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProductFaqItemDto)
+  faqsEnJson?: ProductFaqItemDto[];
 
   @IsOptional()
   @IsString()

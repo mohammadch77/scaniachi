@@ -13,7 +13,7 @@ import { toFinglishSlug } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { SmsService } from '../sms/sms.service';
-import { DEFAULT_SITE_SETTINGS } from '../cms/default-settings';
+import { mergeSiteSettings } from '../cms/default-settings';
 import {
   AdminCreateCategoryDto,
   AdminCreateProductDto,
@@ -106,9 +106,14 @@ export class AdminService {
         descriptionAr: dto.descriptionAr?.trim() || null,
         condition: dto.condition ?? PartCondition.GENUINE_USED_EU,
         warrantyFa: dto.warrantyFa?.trim() || '۴۸ ساعت مهلت تست فنی و تضمین اصالت',
+        warrantyEn: dto.warrantyEn?.trim() || '48h Technical Test & Authenticity Guarantee',
         compatibleModels: dto.compatibleModels ?? [],
         tags: dto.tags ?? [],
+        tagsEn: dto.tagsEn ?? [],
+        specsJson: dto.specsJson ? (dto.specsJson as unknown as Prisma.InputJsonValue) : undefined,
+        specsEnJson: dto.specsEnJson ? (dto.specsEnJson as unknown as Prisma.InputJsonValue) : undefined,
         faqsJson: dto.faqsJson ? (dto.faqsJson as unknown as Prisma.InputJsonValue) : undefined,
+        faqsEnJson: dto.faqsEnJson ? (dto.faqsEnJson as unknown as Prisma.InputJsonValue) : undefined,
         focusKeyword: dto.focusKeyword?.trim() || null,
         seoTitleFa: dto.seoTitleFa?.trim() || `خرید ${dto.titleFa.trim()} کد ${dto.partNumber.trim()} | اسکانیاچی`,
         seoDescFa: dto.seoDescFa?.trim() || dto.shortDescFa?.trim() || null,
@@ -311,10 +316,21 @@ export class AdminService {
         ...(patch.descriptionEn !== undefined ? { descriptionEn: patch.descriptionEn?.trim() || null } : {}),
         ...(patch.condition !== undefined ? { condition: patch.condition } : {}),
         ...(patch.warrantyFa !== undefined ? { warrantyFa: patch.warrantyFa?.trim() || null } : {}),
+        ...(patch.warrantyEn !== undefined ? { warrantyEn: patch.warrantyEn?.trim() || null } : {}),
         ...(patch.compatibleModels !== undefined ? { compatibleModels: patch.compatibleModels } : {}),
         ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
+        ...(patch.tagsEn !== undefined ? { tagsEn: patch.tagsEn } : {}),
+        ...(patch.specsJson !== undefined
+          ? { specsJson: patch.specsJson ? (patch.specsJson as unknown as Prisma.InputJsonValue) : Prisma.DbNull }
+          : {}),
+        ...(patch.specsEnJson !== undefined
+          ? { specsEnJson: patch.specsEnJson ? (patch.specsEnJson as unknown as Prisma.InputJsonValue) : Prisma.DbNull }
+          : {}),
         ...(patch.faqsJson !== undefined
           ? { faqsJson: patch.faqsJson as unknown as Prisma.InputJsonValue }
+          : {}),
+        ...(patch.faqsEnJson !== undefined
+          ? { faqsEnJson: patch.faqsEnJson as unknown as Prisma.InputJsonValue }
           : {}),
         ...(patch.focusKeyword !== undefined ? { focusKeyword: patch.focusKeyword?.trim() || null } : {}),
         ...(patch.seoTitleFa !== undefined ? { seoTitleFa: patch.seoTitleFa?.trim() || null } : {}),
@@ -568,9 +584,9 @@ export class AdminService {
   // ==================== SITE SETTINGS CMS ====================
   async getSiteSettings() {
     const rows = await this.prisma.siteSetting.findMany();
-    const map: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
-    for (const r of rows) map[r.key] = r.value;
-    return map;
+    const raw: Record<string, unknown> = {};
+    for (const r of rows) raw[r.key] = r.value;
+    return mergeSiteSettings(raw);
   }
 
   async updateSiteSetting(adminId: string, key: string, value: unknown) {

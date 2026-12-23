@@ -2,13 +2,13 @@
 
 import React from 'react';
 import { SITE_BRAND } from '@scaniachi/shared';
-import { AppIcon } from '@/components/icons';
+import { AppIcon, BrandInstagramIcon, BrandTelegramIcon } from '@/components/icons';
 import { useStore } from '@/context/store-context';
 
 export default function ContactScaniachiPage() {
   const { isEn, settings } = useStore();
   const c = settings.contactPage;
-  const phones = settings.phones?.length ? settings.phones : SITE_BRAND.phones;
+  const phones = (settings.phones?.length ? settings.phones : SITE_BRAND.phones).filter((p) => p.number?.trim());
   const tg = settings.socialBanners.telegram;
   const ig = settings.socialBanners.instagram;
 
@@ -37,7 +37,9 @@ export default function ContactScaniachiPage() {
                   {p.number}
                 </strong>
               </div>
-              <AppIcon name="phone" size={24} className="text-scania-blue" />
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-scania-blue text-white shadow-soft">
+                <AppIcon name="phone" size={20} />
+              </span>
             </a>
           ))}
 
@@ -45,30 +47,34 @@ export default function ContactScaniachiPage() {
             href={tg?.url || SITE_BRAND.telegramUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-between rounded-panel border border-blue-200 bg-scania-ice p-5 transition hover:border-scania-blue"
+            className="flex items-center justify-between rounded-panel border border-sky-200 bg-sky-50/70 p-5 transition hover:border-[#229ED9]"
           >
             <div>
-              <span className="block text-xs text-scania-blue">{isEn ? 'Telegram Channel & Bot' : 'تلگرام اسکانیاچی'}</span>
+              <span className="block text-xs font-bold text-[#229ED9]">{isEn ? 'Telegram Channel & Bot' : 'تلگرام اسکانیاچی'}</span>
               <strong className="font-mono text-sm font-black text-scania-navy" dir="ltr">
-                {SITE_BRAND.telegramHandle}
+                {tg?.handle || SITE_BRAND.telegramHandle}
               </strong>
             </div>
-            <AppIcon name="send" size={22} className="text-scania-blue" />
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#229ED9] text-white shadow-soft">
+              <BrandTelegramIcon size={22} />
+            </span>
           </a>
 
           <a
             href={ig?.url || SITE_BRAND.instagramUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-between rounded-panel border border-line bg-white p-5 transition hover:border-scania-navy"
+            className="flex items-center justify-between rounded-panel border border-pink-200/80 bg-pink-50/40 p-5 transition hover:border-pink-400"
           >
             <div>
-              <span className="block text-xs text-ink-muted">{isEn ? 'Instagram Page' : 'اینستاگرام اسکانیاچی'}</span>
+              <span className="block text-xs font-bold text-pink-600">{isEn ? 'Instagram Page' : 'اینستاگرام اسکانیاچی'}</span>
               <strong className="font-mono text-sm font-black text-scania-navy" dir="ltr">
-                {SITE_BRAND.instagramHandle}
+                {ig?.handle || SITE_BRAND.instagramHandle}
               </strong>
             </div>
-            <AppIcon name="sparkles" size={22} className="text-scania-navy" />
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white shadow-soft">
+              <BrandInstagramIcon size={21} />
+            </span>
           </a>
         </div>
 

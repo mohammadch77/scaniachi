@@ -19,7 +19,9 @@ export interface AdminBlogPost {
   titleFa: string;
   titleEn?: string | null;
   excerptFa?: string | null;
+  excerptEn?: string | null;
   bodyFa: string;
+  bodyEn?: string | null;
   coverImageUrl?: string | null;
   coverImageAlt?: string | null;
   focusKeyword?: string | null;
@@ -48,7 +50,9 @@ export function BlogCmsManager({ blogCategories, blogPosts, cardCls, onChanged, 
     titleEn: '',
     slug: '',
     excerptFa: '',
+    excerptEn: '',
     bodyFa: '',
+    bodyEn: '',
     coverImageUrl: '',
     coverImageAlt: '',
     focusKeyword: '',
@@ -66,7 +70,9 @@ export function BlogCmsManager({ blogCategories, blogPosts, cardCls, onChanged, 
       titleEn: p.titleEn || '',
       slug: p.slug,
       excerptFa: p.excerptFa || '',
+      excerptEn: p.excerptEn || '',
       bodyFa: p.bodyFa,
+      bodyEn: p.bodyEn || '',
       coverImageUrl: p.coverImageUrl || '',
       coverImageAlt: p.coverImageAlt || '',
       focusKeyword: p.focusKeyword || '',
@@ -85,7 +91,9 @@ export function BlogCmsManager({ blogCategories, blogPosts, cardCls, onChanged, 
       titleEn: '',
       slug: '',
       excerptFa: '',
+      excerptEn: '',
       bodyFa: '',
+      bodyEn: '',
       coverImageUrl: '',
       coverImageAlt: '',
       focusKeyword: '',
@@ -142,7 +150,9 @@ export function BlogCmsManager({ blogCategories, blogPosts, cardCls, onChanged, 
         titleEn: form.titleEn || undefined,
         slug: form.slug || toFinglishSlug(form.titleFa),
         excerptFa: form.excerptFa,
+        excerptEn: form.excerptEn || undefined,
         bodyFa: form.bodyFa,
+        bodyEn: form.bodyEn || undefined,
         coverImageUrl: form.coverImageUrl || undefined,
         coverImageAlt: form.coverImageAlt || form.titleFa,
         focusKeyword: form.focusKeyword,
@@ -285,16 +295,32 @@ export function BlogCmsManager({ blogCategories, blogPosts, cardCls, onChanged, 
             rows={2}
             value={form.excerptFa}
             onChange={(e) => setForm({ ...form, excerptFa: e.target.value })}
-            placeholder="خلاصه‌ی کوتاه مقاله..."
-            className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink sm:col-span-2"
+            placeholder="خلاصه‌ی کوتاه مقاله (فارسی)..."
+            className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+          />
+          <textarea
+            dir="ltr"
+            rows={2}
+            value={form.excerptEn}
+            onChange={(e) => setForm({ ...form, excerptEn: e.target.value })}
+            placeholder="Short Excerpt (English — Optional)..."
+            className="rounded-xl border border-line bg-white px-3 py-2 text-left text-xs text-ink"
           />
           <textarea
             required
             rows={5}
             value={form.bodyFa}
             onChange={(e) => setForm({ ...form, bodyFa: e.target.value })}
-            placeholder="متن کامل مقاله‌ی فنی اسکانیا..."
+            placeholder="متن کامل مقاله‌ی فنی اسکانیا (فارسی)..."
             className="rounded-xl border border-line bg-white px-3 py-2 text-xs leading-6 text-ink sm:col-span-2"
+          />
+          <textarea
+            dir="ltr"
+            rows={3}
+            value={form.bodyEn}
+            onChange={(e) => setForm({ ...form, bodyEn: e.target.value })}
+            placeholder="Full Article Body (English — Optional)..."
+            className="rounded-xl border border-line bg-white px-3 py-2 text-left text-xs leading-6 text-ink sm:col-span-2"
           />
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <input

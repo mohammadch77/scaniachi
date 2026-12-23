@@ -32,7 +32,7 @@ import {
   type AdminUserRow,
   type AdminWithdrawalRow,
 } from '@/components/admin/AdminUsersFinanceAuditSection';
-import { DEFAULT_SITE_SETTINGS, type SiteSettingsMap } from '@/lib/site-settings';
+import { DEFAULT_SITE_SETTINGS, mergeSiteSettings, type SiteSettingsMap } from '@/lib/site-settings';
 
 type AdminTab =
   | 'overview'
@@ -111,13 +111,17 @@ export default function AdminDashboardPage() {
         fetch(`${API_BASE}/admin/audit-logs`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/fx/logs?limit=10`, { credentials: 'include' }),
       ]);
-      if (pRes.ok) setProducts(await pRes.json());
+      if (pRes.ok) {
+        const list: EditableAdminProduct[] = await pRes.json();
+        setProducts(list);
+        setEditingProduct((curr) => (curr ? list.find((item) => item.id === curr.id) ?? curr : null));
+      }
       if (cRes.ok) setCategories(await cRes.json());
       if (oRes.ok) setOrders(await oRes.json());
       if (uRes.ok) setUsers(await uRes.json());
       if (mRes.ok) setMissingParts(await mRes.json());
       if (wRes.ok) setWithdrawals(await wRes.json());
-      if (sRes.ok) setSiteSettings(await sRes.json());
+      if (sRes.ok) setSiteSettings(mergeSiteSettings(await sRes.json()));
       if (bcRes.ok) setBlogCategories(await bcRes.json());
       if (bpRes.ok) setBlogPosts(await bpRes.json());
       if (coRes.ok) setCoopApps(await coRes.json());
@@ -312,7 +316,7 @@ export default function AdminDashboardPage() {
     {
       title: 'محتوا و صفحات سایت',
       items: [
-        { id: 'settings', label: 'بنرها، شماره‌ها و صفحات', icon: 'sliders' },
+        { id: 'settings', label: 'تنظیمات کامل سایت', icon: 'sliders' },
         { id: 'blog', label: 'وبلاگ و مقالات سئو', icon: 'sparkles', badge: blogPosts.length },
       ],
     },

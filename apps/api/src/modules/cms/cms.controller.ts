@@ -2,7 +2,7 @@ import { Body, Controller, Get, NotFoundException, Param, Post, Query, UseGuards
 import { normalizeIranPhone } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload, CurrentUser, JwtAuthGuard, OptionalJwtAuthGuard } from '../../common/guards/auth.guards';
-import { DEFAULT_SITE_SETTINGS } from './default-settings';
+import { mergeSiteSettings } from './default-settings';
 
 @Controller('cms')
 export class CmsController {
@@ -10,11 +10,11 @@ export class CmsController {
 
   async getMergedSettings() {
     const rows = await this.prisma.siteSetting.findMany();
-    const map: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
+    const raw: Record<string, unknown> = {};
     for (const row of rows) {
-      map[row.key] = row.value;
+      raw[row.key] = row.value;
     }
-    return map;
+    return mergeSiteSettings(raw);
   }
 
   @Get('settings')

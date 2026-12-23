@@ -226,7 +226,7 @@ export function MobileMegaDrawer({
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-line bg-scania-navy px-4 py-3 text-white">
           <div className="rounded-lg bg-white px-2 py-1">
-            <img src="/images/brand/logo-wordmark.jpg" alt="ScaniaChi" className="h-7 w-auto object-contain" />
+            <img src={settings.header.logoUrl || '/images/brand/logo-wordmark.jpg'} alt="ScaniaChi" className="h-7 w-auto object-contain" />
           </div>
           <button
             type="button"
