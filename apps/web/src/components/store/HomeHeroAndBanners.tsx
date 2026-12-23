@@ -21,31 +21,33 @@ function categoryIcon(key?: string | null): IconName {
 export function HomeHeroBanner() {
   const { isEn, settings } = useStore();
   const h = settings.heroBanner;
-  const bgOpacity = typeof h.bgOpacity === 'number' ? Math.min(0.65, Math.max(0, h.bgOpacity)) : 0.28;
+  const bgOpacity = typeof h.bgOpacity === 'number' ? Math.min(0.85, Math.max(0, h.bgOpacity)) : 0.55;
 
   return (
     <section className="mb-6 sm:mb-8">
-      <div className="relative flex min-h-[235px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-l from-scania-deep via-scania-navy to-scania-blue p-5 text-white shadow-card sm:min-h-[300px] sm:rounded-hero sm:p-9">
-        {/* Subtle Shadowy Scania Truck Watermark Background (Editable in Admin CMS) */}
+      <div className="relative flex min-h-[240px] flex-col justify-between overflow-hidden rounded-2xl bg-scania-deep p-5 text-white shadow-card sm:min-h-[310px] sm:rounded-hero sm:p-9">
+        {/* Subtle Shadowy Scania Truck Background (Editable Image & Opacity in Admin CMS) */}
         {h.bgImageUrl && (
-          <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+          <>
             <img
               src={h.bgImageUrl}
               alt=""
               aria-hidden="true"
               style={{ opacity: bgOpacity }}
-              className={`h-full w-full object-cover object-center transition-opacity duration-500 ${
-                isEn ? 'scale-x-[-1]' : ''
+              className={`pointer-events-none absolute inset-0 z-0 h-full w-full object-cover ${
+                isEn ? 'scale-x-[-1] object-left' : 'object-left sm:object-center'
               }`}
             />
             <div
-              className={`absolute inset-0 ${
-                isEn
-                  ? 'bg-gradient-to-r from-scania-deep/92 via-scania-navy/75 to-scania-deep/35'
-                  : 'bg-gradient-to-l from-scania-deep/92 via-scania-navy/75 to-scania-deep/35'
-              }`}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0"
+              style={{
+                background: isEn
+                  ? 'linear-gradient(90deg, rgba(6,24,62,0.92) 0%, rgba(11,43,107,0.72) 52%, rgba(11,43,107,0.18) 100%)'
+                  : 'linear-gradient(270deg, rgba(6,24,62,0.92) 0%, rgba(11,43,107,0.72) 52%, rgba(11,43,107,0.18) 100%)',
+              }}
             />
-          </div>
+          </>
         )}
 
         <div className="relative z-10 max-w-2xl">
@@ -76,11 +78,11 @@ export function HomeHeroBanner() {
           </div>
         </div>
 
-        {/* Optional Brand Emblem Badge on Desktop */}
+        {/* Compact Brand Emblem Badge on Desktop (Tucked cleanly so Scania truck stays visible) */}
         {h.showEmblem !== false && h.imageUrl && (
           <div
-            className={`pointer-events-none hidden h-36 w-36 items-center justify-center rounded-3xl border border-white/25 bg-white/95 p-2.5 shadow-float backdrop-blur-xs lg:absolute lg:top-1/2 lg:flex lg:-translate-y-1/2 ${
-              isEn ? 'lg:right-8' : 'lg:left-8'
+            className={`pointer-events-none hidden h-20 w-20 items-center justify-center rounded-2xl border border-white/25 bg-white/95 p-1.5 shadow-float backdrop-blur-xs lg:absolute lg:bottom-5 lg:flex ${
+              isEn ? 'lg:right-6' : 'lg:left-6'
             }`}
           >
             <img

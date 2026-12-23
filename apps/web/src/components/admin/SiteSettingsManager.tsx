@@ -326,7 +326,7 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <strong className="text-xs font-black text-scania-navy">تصویر پس‌زمینه‌ی سایه‌مانند کامیون اسکانیا</strong>
                   <span className="font-mono text-[11px] font-bold text-scania-blue">
-                    شفافیت پس‌زمینه: {Math.round((s.heroBanner.bgOpacity ?? 0.28) * 100)}%
+                    شفافیت پس‌زمینه: {Math.round((s.heroBanner.bgOpacity ?? 0.55) * 100)}%
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -345,8 +345,8 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
                 <input
                   type="range"
                   min={0}
-                  max={65}
-                  value={Math.round((s.heroBanner.bgOpacity ?? 0.28) * 100)}
+                  max={85}
+                  value={Math.round((s.heroBanner.bgOpacity ?? 0.55) * 100)}
                   onChange={(e) => setS({ ...s, heroBanner: { ...s.heroBanner, bgOpacity: Number(e.target.value) / 100 } })}
                   className="w-full accent-scania-blue"
                 />

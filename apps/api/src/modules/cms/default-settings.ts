@@ -24,7 +24,7 @@ export const DEFAULT_SITE_SETTINGS = {
       'Specialized hub for Scania R, S, G & P series ECU boards, cabin switches, sensors and genuine European used parts with live USD pricing.',
     imageUrl: '/images/brand/logo-emblem.jpg',
     bgImageUrl: '/images/brand/hero-scania-truck.jpg',
-    bgOpacity: 0.28,
+    bgOpacity: 0.55,
     showEmblem: true,
     primaryBtnTextFa: 'مشاهده‌ی قطعات موجود',
     primaryBtnTextEn: 'Browse Available Parts',

@@ -525,8 +525,8 @@ export function WordPressProductEditor({
                       onClick={() => toggleModel(preset)}
                       className={`rounded-lg border px-2 py-0.5 font-mono text-[11px] font-bold transition ${
                         active
-                          ? 'border-scania-blue bg-scania-navy text-white'
-                          : 'border-line bg-white text-scania-navy hover:border-scania-blue'
+                          ? 'border-scania-blue bg-scania-blue text-white'
+                          : 'border-blue-200 bg-white text-scania-navy hover:bg-scania-ice'
                       }`}
                     >
                       {active ? `✓ ${preset}` : `+ ${preset}`}
