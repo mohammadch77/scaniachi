@@ -6,14 +6,69 @@ import { API_BASE } from '@/lib/api/client';
 export interface AdminUserRow {
   id: string;
   phone: string;
+  email?: string | null;
+  nationalCode?: string | null;
   fullName: string;
   role: string;
   isPartnerApproved: boolean;
   partnerCompanyName?: string | null;
   partnerCreditLimit: number;
   loyaltyPoints: number;
+  walletBalanceToman?: number;
   isBlocked?: boolean;
+  telegramChatId?: string | null;
+  lastLoginAt?: string | null;
+  createdAt?: string;
   _count: { orders: number };
+}
+
+interface AdminUserDetailResponse {
+  user: AdminUserRow & {
+    addresses: Array<{
+      id: string;
+      recipientName: string;
+      recipientPhone: string;
+      province: string;
+      city: string;
+      fullAddress: string;
+    }>;
+  };
+  walletBalanceToman: number;
+  walletLedger: Array<{
+    id: string;
+    txType: string;
+    amountToman: number;
+    balanceAfterToman: number;
+    reason: string;
+    createdAt: string;
+  }>;
+  orders: Array<{
+    id: string;
+    orderNumber: string;
+    status: string;
+    paymentMethod: string;
+    subtotalToman: number;
+    discountToman: number;
+    payableToman: number;
+    trackingCode?: string | null;
+    createdAt: string;
+    items: Array<{ titleFa: string; partNumber: string; quantity: number }>;
+    payments?: Array<{ receiptImageUrl?: string | null; status: string; refId?: string | null }>;
+  }>;
+  withdrawals: Array<{
+    id: string;
+    amountToman: number;
+    iban: string;
+    status: string;
+    createdAt: string;
+  }>;
+  missingParts: Array<{
+    id: string;
+    partName: string;
+    partNumber?: string | null;
+    status: string;
+    createdAt: string;
+  }>;
 }
 
 export interface AdminWithdrawalRow {
@@ -46,13 +101,133 @@ export function AdminUsersManager({
   showToast: (msg: string) => void;
 }) {
   const [q, setQ] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<AdminUserDetailResponse | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [modalTab, setModalTab] = useState<'profile' | 'orders' | 'wallet'>('profile');
+
+  // Editable profile fields inside drawer
+  const [profileForm, setProfileForm] = useState({
+    fullName: '',
+    email: '',
+    partnerCompanyName: '',
+    partnerCreditLimit: '0',
+    role: 'CUSTOMER',
+    isPartnerApproved: false,
+    isBlocked: false,
+    telegramChatId: '',
+  });
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Manual wallet adjust form
+  const [walletDirection, setWalletDirection] = useState<'CREDIT' | 'DEBIT'>('CREDIT');
+  const [walletAmount, setWalletAmount] = useState('');
+  const [walletReason, setWalletReason] = useState('');
+  const [adjustingWallet, setAdjustingWallet] = useState(false);
+
   const filtered = users.filter((u) => {
     if (!q.trim()) return true;
     const term = q.trim().toLowerCase();
-    return u.fullName.toLowerCase().includes(term) || u.phone.includes(term);
+    return (
+      u.fullName.toLowerCase().includes(term) ||
+      u.phone.includes(term) ||
+      (u.email || '').toLowerCase().includes(term) ||
+      (u.partnerCompanyName || '').toLowerCase().includes(term)
+    );
   });
 
-  async function updateUser(u: AdminUserRow, patch: { isPartnerApproved?: boolean; isBlocked?: boolean }) {
+  async function openUserDetail(userId: string) {
+    setSelectedId(userId);
+    setModalTab('profile');
+    setLoadingDetail(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users/${userId}`, { credentials: 'include' });
+      if (!res.ok) {
+        showToast('خطا در دریافت اطلاعات کامل کاربر');
+        setSelectedId(null);
+        return;
+      }
+      const data = (await res.json()) as AdminUserDetailResponse;
+      setDetail(data);
+      setProfileForm({
+        fullName: data.user.fullName || '',
+        email: data.user.email || '',
+        partnerCompanyName: data.user.partnerCompanyName || '',
+        partnerCreditLimit: String(data.user.partnerCreditLimit || 0),
+        role: data.user.role || 'CUSTOMER',
+        isPartnerApproved: Boolean(data.user.isPartnerApproved),
+        isBlocked: Boolean(data.user.isBlocked),
+        telegramChatId: data.user.telegramChatId || '',
+      });
+    } finally {
+      setLoadingDetail(false);
+    }
+  }
+
+  async function saveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedId) return;
+    setSavingProfile(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users/${selectedId}/profile`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          ...profileForm,
+          partnerCreditLimit: Number(profileForm.partnerCreditLimit) || 0,
+        }),
+      });
+      if (res.ok) {
+        showToast('اطلاعات شخصی و دسترسی کاربر ذخیره شد.');
+        onChanged();
+        openUserDetail(selectedId);
+      } else {
+        showToast('خطا در ذخیره اطلاعات کاربر');
+      }
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleWalletAdjust(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedId) return;
+    const raw = Math.abs(Number(walletAmount) || 0);
+    if (raw <= 0) {
+      showToast('مبلغ معتبر به تومان وارد کنید.');
+      return;
+    }
+    setAdjustingWallet(true);
+    try {
+      const signedAmount = walletDirection === 'CREDIT' ? raw : -raw;
+      const res = await fetch(`${API_BASE}/admin/wallet/adjust`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          userId: selectedId,
+          txType: walletDirection === 'CREDIT' ? 'ADMIN_CREDIT' : 'ADMIN_DEBIT',
+          amountToman: signedAmount,
+          reason: walletReason.trim() || (walletDirection === 'CREDIT' ? 'شارژ دستی توسط مدیر' : 'کسر دستی توسط مدیر'),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.message || 'خطا در تغییر موجودی کیف پول');
+        return;
+      }
+      setWalletAmount('');
+      setWalletReason('');
+      showToast(walletDirection === 'CREDIT' ? 'موجودی کیف پول کاربر افزایش یافت.' : 'مبلغ از کیف پول کاربر کسر شد.');
+      onChanged();
+      openUserDetail(selectedId);
+    } finally {
+      setAdjustingWallet(false);
+    }
+  }
+
+  async function quickUpdateUser(u: AdminUserRow, patch: { isPartnerApproved?: boolean; isBlocked?: boolean }) {
     const nextApproved = patch.isPartnerApproved ?? u.isPartnerApproved;
     const nextRole = u.role === 'ADMIN' ? 'ADMIN' : nextApproved ? 'PARTNER' : 'CUSTOMER';
     const res = await fetch(`${API_BASE}/admin/users/${u.id}/partner`, {
@@ -74,11 +249,16 @@ export function AdminUsersManager({
   return (
     <div className="space-y-4">
       <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-soft ${cardCls}`}>
-        <h2 className="text-sm font-black">👥 مدیریت کاربران و همکاران ({users.length})</h2>
+        <div>
+          <h2 className="text-sm font-black">مدیریت کامل کاربران، سفارش‌ها و کیف پول ({users.length})</h2>
+          <p className="text-[11px] text-ink-muted">
+            دسترسی کامل به اطلاعات شخصی، تاریخچه‌ی سفارش‌ها و شارژ/کسر موجودی کیف پول هر کاربر
+          </p>
+        </div>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="جستجو با نام یا شماره موبایل..."
+          placeholder="جستجو با نام، موبایل یا ایمیل..."
           className="w-64 rounded-xl border border-line bg-white px-3 py-1.5 text-xs text-ink"
         />
       </div>
@@ -87,8 +267,9 @@ export function AdminUsersManager({
         <table className="w-full text-right text-xs">
           <thead>
             <tr className="border-b border-line text-ink-muted">
-              <th className="p-2.5">نام و موبایل</th>
-              <th className="p-2.5">نقش / همکاری</th>
+              <th className="p-2.5">نام و اطلاعات تماس</th>
+              <th className="p-2.5">نقش / وضعیت</th>
+              <th className="p-2.5">موجودی کیف پول</th>
               <th className="p-2.5">سفارش‌ها</th>
               <th className="p-2.5">امتیاز</th>
               <th className="p-2.5">عملیات</th>
@@ -99,7 +280,8 @@ export function AdminUsersManager({
               <tr key={u.id}>
                 <td className="p-2.5">
                   <strong className="block">{u.fullName}</strong>
-                  <span dir="ltr" className="font-mono text-[11px] text-ink-muted">{u.phone}</span>
+                  <span dir="ltr" className="block font-mono text-[11px] text-ink-muted">{u.phone}</span>
+                  {u.email && <span dir="ltr" className="block font-mono text-[10px] text-ink-muted">{u.email}</span>}
                 </td>
                 <td className="p-2.5">
                   <div className="flex flex-wrap gap-1">
@@ -112,27 +294,28 @@ export function AdminUsersManager({
                     )}
                   </div>
                 </td>
-                <td className="p-2.5 font-mono">{u._count.orders}</td>
+                <td className="p-2.5 font-mono font-bold text-emerald-700 tabular-nums">
+                  {Number(u.walletBalanceToman ?? 0).toLocaleString('fa-IR')} ت
+                </td>
+                <td className="p-2.5 font-mono font-bold">{u._count.orders}</td>
                 <td className="p-2.5 font-mono">{u.loyaltyPoints}</td>
                 <td className="p-2.5">
                   <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openUserDetail(u.id)}
+                      className="rounded-lg bg-scania-blue px-3 py-1 text-[11px] font-extrabold text-white hover:bg-scania-blueHover"
+                    >
+                      پروفایل، سفارش‌ها و کیف پول
+                    </button>
                     {u.role !== 'ADMIN' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => updateUser(u, { isPartnerApproved: !u.isPartnerApproved })}
-                          className="rounded-lg border border-blue-200 bg-scania-ice px-2.5 py-1 text-[11px] font-bold text-scania-blue hover:bg-scania-blue hover:text-white"
-                        >
-                          {u.isPartnerApproved ? 'لغو همکاری' : 'تایید همکار'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateUser(u, { isBlocked: !u.isBlocked })}
-                          className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-scania-red hover:bg-scania-red hover:text-white"
-                        >
-                          {u.isBlocked ? 'رفع مسدودی' : 'مسدود کردن'}
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={() => quickUpdateUser(u, { isBlocked: !u.isBlocked })}
+                        className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-scania-red hover:bg-scania-red hover:text-white"
+                      >
+                        {u.isBlocked ? 'رفع مسدودی' : 'مسدود'}
+                      </button>
                     )}
                   </div>
                 </td>
@@ -141,6 +324,251 @@ export function AdminUsersManager({
           </tbody>
         </table>
       </div>
+
+      {/* Full User Profile + Orders + Wallet Modal */}
+      {selectedId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-hero border border-line bg-white text-ink shadow-float">
+            <div className="flex items-center justify-between border-b border-line bg-scania-deep px-5 py-4 text-white">
+              <div>
+                <h3 className="text-base font-black">
+                  {detail ? `پرونده‌ی کامل کاربر: ${detail.user.fullName}` : 'در حال بارگذاری اطلاعات کاربر...'}
+                </h3>
+                {detail && (
+                  <span dir="ltr" className="font-mono text-xs text-blue-200">
+                    {detail.user.phone} · عضویت: {detail.user.createdAt ? new Date(detail.user.createdAt).toLocaleDateString('fa-IR') : '—'}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedId(null);
+                  setDetail(null);
+                }}
+                className="rounded-lg bg-white/15 px-3 py-1 text-xs font-black text-white hover:bg-white/25"
+              >
+                بستن ✕
+              </button>
+            </div>
+
+            {loadingDetail || !detail ? (
+              <div className="p-10 text-center text-xs text-ink-muted">در حال دریافت پروفایل، سفارش‌ها و کیف پول...</div>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2 border-b border-line bg-surface-canvas px-5 py-2.5">
+                  {[
+                    { id: 'profile', label: 'اطلاعات شخصی و آدرس‌ها' },
+                    { id: 'orders', label: `سفارش‌ها (${detail.orders.length})` },
+                    {
+                      id: 'wallet',
+                      label: `کیف پول (${Number(detail.walletBalanceToman).toLocaleString('fa-IR')} ت)`,
+                    },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setModalTab(t.id as typeof modalTab)}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        modalTab === t.id ? 'bg-scania-blue text-white' : 'bg-white text-scania-navy border border-line'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 space-y-5">
+                  {/* TAB A: PERSONAL INFO & ADDRESSES */}
+                  {modalTab === 'profile' && (
+                    <div className="space-y-5">
+                      <form onSubmit={saveProfile} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold text-ink-soft">نام و نام خانوادگی</label>
+                          <input value={profileForm.fullName} onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })} className="w-full rounded-xl border border-line px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold text-ink-soft">ایمیل</label>
+                          <input dir="ltr" value={profileForm.email} onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })} className="w-full rounded-xl border border-line px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold text-ink-soft">سقف اعتبار همکاری (تومان)</label>
+                          <input dir="ltr" type="number" min={0} value={profileForm.partnerCreditLimit} onChange={(e) => setProfileForm({ ...profileForm, partnerCreditLimit: e.target.value })} className="w-full rounded-xl border border-line px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold text-ink-soft">نام تعمیرگاه / فروشگاه (همکار)</label>
+                          <input value={profileForm.partnerCompanyName} onChange={(e) => setProfileForm({ ...profileForm, partnerCompanyName: e.target.value })} className="w-full rounded-xl border border-line px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold text-ink-soft">نقش کاربری</label>
+                          <select value={profileForm.role} onChange={(e) => setProfileForm({ ...profileForm, role: e.target.value })} className="w-full rounded-xl border border-line px-3 py-2 text-xs">
+                            <option value="CUSTOMER">مشتری عادی (CUSTOMER)</option>
+                            <option value="PARTNER">همکار / تعمیرگاه (PARTNER)</option>
+                            <option value="STAFF">کارشناس پشتیبان (STAFF)</option>
+                            <option value="ADMIN">مدیر ارشد (ADMIN)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold text-ink-soft">شناسه چت تلگرام (Chat ID)</label>
+                          <input dir="ltr" value={profileForm.telegramChatId} onChange={(e) => setProfileForm({ ...profileForm, telegramChatId: e.target.value })} placeholder="اختیاری" className="w-full rounded-xl border border-line px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-5 sm:col-span-2 pt-1 text-xs font-bold">
+                          <label className="inline-flex items-center gap-1.5">
+                            <input type="checkbox" checked={profileForm.isPartnerApproved} onChange={(e) => setProfileForm({ ...profileForm, isPartnerApproved: e.target.checked })} />
+                            تعرفه‌ی همکار تأیید شده
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 text-scania-red">
+                            <input type="checkbox" checked={profileForm.isBlocked} onChange={(e) => setProfileForm({ ...profileForm, isBlocked: e.target.checked })} />
+                            مسدودسازی حساب کاربر
+                          </label>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <button type="submit" disabled={savingProfile} className="rounded-full bg-scania-blue px-6 py-2.5 text-xs font-extrabold text-white hover:bg-scania-blueHover">
+                            {savingProfile ? 'در حال ذخیره...' : 'ذخیره اطلاعات شخصی کاربر'}
+                          </button>
+                        </div>
+                      </form>
+
+                      {detail.user.addresses.length > 0 && (
+                        <div className="rounded-xl border border-line bg-surface-canvas p-4 space-y-2">
+                          <strong className="block text-xs font-black text-scania-navy">نشانی‌های ثبت‌شده‌ی کاربر</strong>
+                          {detail.user.addresses.map((a) => (
+                            <div key={a.id} className="rounded-lg bg-white p-2.5 text-xs">
+                              <strong>{a.recipientName}</strong> ({a.recipientPhone}) — {a.province}، {a.city} — {a.fullAddress}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB B: USER ORDER HISTORY */}
+                  {modalTab === 'orders' && (
+                    <div className="space-y-3">
+                      {detail.orders.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-ink-muted">این کاربر هنوز سفارشی ثبت نکرده است.</p>
+                      ) : (
+                        detail.orders.map((o) => {
+                          const receiptUrl = o.payments?.[0]?.receiptImageUrl;
+                          return (
+                            <div key={o.id} className="rounded-xl border border-line bg-surface-canvas p-4 text-xs space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <strong className="font-mono text-sm text-scania-blue">{o.orderNumber}</strong>
+                                  <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-scania-navy border border-line">
+                                    {o.status}
+                                  </span>
+                                  <span className="text-[11px] text-ink-muted">{o.paymentMethod}</span>
+                                </div>
+                                <strong className="font-mono text-scania-navy">
+                                  {(Number(o.subtotalToman) - Number(o.discountToman)).toLocaleString('fa-IR')} تومان
+                                </strong>
+                              </div>
+                              <div className="text-ink-soft">
+                                {o.items.map((i) => `${i.titleFa} (${i.partNumber}) ×${i.quantity}`).join(' · ')}
+                              </div>
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                                <span>تاریخ: {new Date(o.createdAt).toLocaleString('fa-IR')}</span>
+                                {o.trackingCode && <span className="font-mono">بارنامه: {o.trackingCode}</span>}
+                                {receiptUrl && (
+                                  <a href={receiptUrl} target="_blank" rel="noreferrer" className="font-bold text-scania-blue hover:underline">
+                                    مشاهده‌ی تصویر رسید پرداخت ↗
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB C: USER WALLET & LEDGER */}
+                  {modalTab === 'wallet' && (
+                    <div className="space-y-5">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                          <span className="text-xs font-bold text-emerald-700">موجودی فعلی کیف پول کاربر</span>
+                          <strong className="mt-1 block font-mono text-2xl font-black text-emerald-800">
+                            {Number(detail.walletBalanceToman).toLocaleString('fa-IR')} تومان
+                          </strong>
+                        </div>
+                        <div className="rounded-2xl border border-blue-200 bg-scania-ice p-4">
+                          <span className="text-xs font-bold text-scania-blue">امتیاز باشگاه مشتریان</span>
+                          <strong className="mt-1 block font-mono text-2xl font-black text-scania-navy">
+                            {detail.user.loyaltyPoints} امتیاز
+                          </strong>
+                        </div>
+                      </div>
+
+                      <form onSubmit={handleWalletAdjust} className="rounded-2xl border border-line bg-surface-canvas p-4 space-y-3">
+                        <strong className="block text-xs font-black text-scania-navy">شارژ یا کسر دستی کیف پول کاربر (ثبت در دفترکل امن)</strong>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                          <select value={walletDirection} onChange={(e) => setWalletDirection(e.target.value as 'CREDIT' | 'DEBIT')} className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-bold">
+                            <option value="CREDIT">+ افزایش موجودی (شارژ)</option>
+                            <option value="DEBIT">− کسر موجودی (برداشت)</option>
+                          </select>
+                          <input
+                            required
+                            type="number"
+                            min={1000}
+                            value={walletAmount}
+                            onChange={(e) => setWalletAmount(e.target.value)}
+                            placeholder="مبلغ (تومان)"
+                            className="rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs"
+                          />
+                          <input
+                            required
+                            value={walletReason}
+                            onChange={(e) => setWalletReason(e.target.value)}
+                            placeholder="بابت / دلیل تراکنش (مثلاً پورسانت همکاری)"
+                            className="rounded-xl border border-line bg-white px-3 py-2 text-xs sm:col-span-2"
+                          />
+                        </div>
+                        <button type="submit" disabled={adjustingWallet} className="rounded-full bg-scania-blue px-5 py-2 text-xs font-extrabold text-white">
+                          {adjustingWallet ? 'در حال ثبت...' : 'اعمال در کیف پول کاربر'}
+                        </button>
+                      </form>
+
+                      <div className="space-y-2">
+                        <strong className="block text-xs font-black text-scania-navy">گردش حساب کیف پول ({detail.walletLedger.length})</strong>
+                        {detail.walletLedger.length === 0 ? (
+                          <p className="py-4 text-center text-xs text-ink-muted">هنوز تراکنشی در کیف پول این کاربر ثبت نشده است.</p>
+                        ) : (
+                          <div className="divide-y divide-line rounded-xl border border-line text-xs">
+                            {detail.walletLedger.map((tx) => {
+                              const pos = Number(tx.amountToman) >= 0;
+                              return (
+                                <div key={tx.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                                  <div>
+                                    <strong className="block text-scania-navy">{tx.reason}</strong>
+                                    <span className="font-mono text-[10px] text-ink-muted">
+                                      {tx.txType} · {new Date(tx.createdAt).toLocaleString('fa-IR')}
+                                    </span>
+                                  </div>
+                                  <div className="text-left font-mono">
+                                    <strong className={pos ? 'text-emerald-700' : 'text-scania-red'}>
+                                      {pos ? '+' : ''}
+                                      {Number(tx.amountToman).toLocaleString('fa-IR')} ت
+                                    </strong>
+                                    <span className="block text-[10px] text-ink-muted">
+                                      مانده: {Number(tx.balanceAfterToman).toLocaleString('fa-IR')} ت
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -174,7 +602,7 @@ export function AdminWithdrawalsManager({
 
   return (
     <div className={`rounded-2xl border p-5 shadow-soft ${cardCls}`}>
-      <h2 className="mb-4 text-sm font-black">💳 درخواست‌های برداشت کیف پول (شبا)</h2>
+      <h2 className="mb-4 text-sm font-black">درخواست‌های برداشت کیف پول (شبا)</h2>
       {withdrawals.length === 0 ? (
         <p className="py-6 text-center text-xs text-ink-muted">درخواست برداشتی ثبت نشده است.</p>
       ) : (
@@ -213,7 +641,7 @@ export function AdminAuditLogsViewer({
 }) {
   return (
     <div className={`rounded-2xl border p-5 shadow-soft ${cardCls}`}>
-      <h2 className="mb-4 text-sm font-black">🛡️ گزارش ممیزی و امنیت سیستم (AuditLog)</h2>
+      <h2 className="mb-4 text-sm font-black">گزارش ممیزی و امنیت سیستم (AuditLog)</h2>
       {logs.length === 0 ? (
         <p className="py-6 text-center text-xs text-ink-muted">هنوز رویدادی ثبت نشده است.</p>
       ) : (

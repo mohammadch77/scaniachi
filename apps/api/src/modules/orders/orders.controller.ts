@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto, ValidateCouponDto } from './orders.dto';
 import { AuthUserPayload, CurrentUser, JwtAuthGuard } from '../../common/guards/auth.guards';
@@ -25,6 +25,16 @@ export class OrdersController {
   @UseGuards(JwtAuthGuard)
   checkout(@CurrentUser() user: AuthUserPayload, @Body() dto: CreateOrderDto) {
     return this.orders.checkout(user, dto);
+  }
+
+  @Post('orders/:id/receipt')
+  @UseGuards(JwtAuthGuard)
+  submitReceipt(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') orderId: string,
+    @Body() body: { receiptImageUrl: string; refCode?: string },
+  ) {
+    return this.orders.submitCardToCardReceipt(user.sub, orderId, body);
   }
 
   @Get('orders/my')

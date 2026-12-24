@@ -150,6 +150,15 @@ export class AdminController {
     return this.admin.updateOrderStatus(user.sub, id, dto);
   }
 
+  @Post('orders/:id/receipt/review')
+  reviewOrderReceipt(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() body: { approve: boolean; adminNote?: string },
+  ) {
+    return this.admin.reviewOrderReceipt(user.sub, id, body);
+  }
+
   @Get('orders/export/csv')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="scaniachi-sales-report.csv"')
@@ -161,6 +170,32 @@ export class AdminController {
   @Roles(UserRole.ADMIN)
   users() {
     return this.admin.listUsers();
+  }
+
+  @Get('users/:id')
+  @Roles(UserRole.ADMIN)
+  userDetail(@Param('id') id: string) {
+    return this.admin.getUserDetail(id);
+  }
+
+  @Patch('users/:id/profile')
+  @Roles(UserRole.ADMIN)
+  updateUserProfile(
+    @CurrentUser() admin: AuthUserPayload,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      fullName?: string;
+      email?: string | null;
+      partnerCompanyName?: string | null;
+      partnerCreditLimit?: number;
+      role?: UserRole;
+      isPartnerApproved?: boolean;
+      isBlocked?: boolean;
+      telegramChatId?: string | null;
+    },
+  ) {
+    return this.admin.updateUserProfile(admin.sub, id, body);
   }
 
   @Patch('users/:id/partner')

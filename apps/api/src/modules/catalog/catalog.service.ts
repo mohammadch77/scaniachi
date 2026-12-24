@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CurrencyCode, PartCondition, Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload } from '../../common/guards/auth.guards';
-import { DEFAULT_SITE_SETTINGS } from '../cms/default-settings';
+import { mergeSiteSettings, sanitizePublicSettings } from '../cms/default-settings';
 
 export interface ProductQueryParams {
   categorySlug?: string;
@@ -48,7 +48,7 @@ export class CatalogService {
   async getBootstrap(user?: AuthUserPayload) {
     const showPartner = this.canSeePartnerPrice(user);
     const now = new Date();
-    const [categories, featuredProducts, banners, flashSales, fx, settingRows] = await Promise.all([
+    const [categories, featuredProducts, banners, flashSales, fx, settingRows, latestBlogPosts] = await Promise.all([
       this.prisma.category.findMany({
         where: { isActive: true, deletedAt: null, parentId: null },
         orderBy: { sortOrder: 'asc' },
@@ -103,12 +103,30 @@ export class CatalogService {
       }),
       this.getFxSnapshot(),
       this.prisma.siteSetting.findMany(),
+      this.prisma.blogPost.findMany({
+        where: { isPublished: true },
+        orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+        take: 4,
+        select: {
+          id: true,
+          slug: true,
+          titleFa: true,
+          titleEn: true,
+          excerptFa: true,
+          excerptEn: true,
+          coverImageUrl: true,
+          coverImageAlt: true,
+          publishedAt: true,
+          category: { select: { slug: true, nameFa: true, nameEn: true } },
+        },
+      }),
     ]);
 
-    const siteSettings: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
+    const rawSettings: Record<string, unknown> = {};
     for (const row of settingRows) {
-      siteSettings[row.key] = row.value;
+      rawSettings[row.key] = row.value;
     }
+    const siteSettings = sanitizePublicSettings(mergeSiteSettings(rawSettings));
 
     return {
       fx,
@@ -117,6 +135,7 @@ export class CatalogService {
       banners,
       activeFlashSale: flashSales[0] ?? null,
       siteSettings,
+      latestBlogPosts,
     };
   }
 

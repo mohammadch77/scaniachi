@@ -38,7 +38,7 @@ export default function RequestPartPage() {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch(`${API_BASE}/uploads/media`, {
+      const res = await fetch(`${API_BASE}/uploads/missing-part`, {
         method: 'POST',
         body: fd,
       });

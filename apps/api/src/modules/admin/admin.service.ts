@@ -6,6 +6,7 @@ import {
   OrderStatus,
   PartCondition,
   PartnerAppStatus,
+  PaymentStatus,
   Prisma,
   UserRole,
 } from '@prisma/client';
@@ -165,13 +166,98 @@ export class AdminService {
     return this.prisma.order.findMany({
       where: status ? { status } : undefined,
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 150,
       include: {
-        user: { select: { fullName: true, phone: true, isPartnerApproved: true } },
+        user: { select: { id: true, fullName: true, phone: true, isPartnerApproved: true } },
         shippingMethod: { select: { titleFa: true } },
         items: true,
+        payments: {
+          orderBy: { createdAt: 'desc' },
+          take: 3,
+          select: {
+            id: true,
+            gateway: true,
+            status: true,
+            amountToman: true,
+            receiptImageUrl: true,
+            refId: true,
+            verifiedAt: true,
+            createdAt: true,
+          },
+        },
       },
     });
+  }
+
+  async reviewOrderReceipt(
+    adminId: string,
+    orderId: string,
+    body: { approve: boolean; adminNote?: string },
+  ) {
+    const existing = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        user: { select: { id: true, phone: true, telegramChatId: true } },
+        payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    });
+    if (!existing) throw new NotFoundException('سفارش یافت نشد.');
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const latestPayment = existing.payments[0];
+      if (latestPayment) {
+        await tx.paymentTransaction.update({
+          where: { id: latestPayment.id },
+          data: {
+            status: body.approve ? PaymentStatus.VERIFIED : PaymentStatus.FAILED,
+            verifiedAt: body.approve ? new Date() : null,
+          },
+        });
+      }
+
+      const nextStatus = body.approve ? OrderStatus.PAID : OrderStatus.PENDING_PAYMENT;
+      const ord = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: nextStatus,
+          paidAt: body.approve ? new Date() : existing.paidAt,
+          adminNote: body.adminNote?.trim() || existing.adminNote,
+        },
+      });
+
+      if (body.approve) {
+        const total = existing.subtotalToman - existing.discountToman + existing.shippingCostToman;
+        const pts = Number(total / BigInt(1000000));
+        if (pts > 0) {
+          await tx.user.update({
+            where: { id: existing.userId },
+            data: { loyaltyPoints: { increment: pts } },
+          });
+        }
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: adminId,
+          action: body.approve ? 'ORDER_RECEIPT_APPROVED' : 'ORDER_RECEIPT_REJECTED',
+          entityType: 'Order',
+          entityId: orderId,
+          beforeJson: { status: existing.status },
+          afterJson: { status: nextStatus, adminNote: body.adminNote || null },
+        },
+      });
+
+      return ord;
+    });
+
+    await this.telegram.notifyOrderStatusChange(
+      updated.orderNumber,
+      updated.status,
+      updated.trackingCode,
+      existing.user.telegramChatId,
+    );
+
+    return updated;
   }
 
   async updateOrderStatus(adminId: string, orderId: string, dto: AdminUpdateOrderDto) {
@@ -222,13 +308,14 @@ export class AdminService {
   }
 
   async listUsers() {
-    return this.prisma.user.findMany({
+    const users = await this.prisma.user.findMany({
       where: { deletedAt: null },
       orderBy: { createdAt: 'desc' },
-      take: 150,
+      take: 200,
       select: {
         id: true,
         phone: true,
+        email: true,
         fullName: true,
         role: true,
         isPartnerApproved: true,
@@ -236,10 +323,128 @@ export class AdminService {
         partnerCreditLimit: true,
         loyaltyPoints: true,
         isBlocked: true,
+        telegramChatId: true,
+        lastLoginAt: true,
         createdAt: true,
+        walletTransactions: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { balanceAfterToman: true },
+        },
         _count: { select: { orders: true } },
       },
     });
+
+    return users.map(({ walletTransactions, ...u }) => ({
+      ...u,
+      walletBalanceToman: walletTransactions[0]?.balanceAfterToman ?? BigInt(0),
+    }));
+  }
+
+  async getUserDetail(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        phone: true,
+        email: true,
+        fullName: true,
+        role: true,
+        isPartnerApproved: true,
+        partnerCompanyName: true,
+        partnerCreditLimit: true,
+        loyaltyPoints: true,
+        isBlocked: true,
+        telegramChatId: true,
+        preferredLocale: true,
+        preferredCurrency: true,
+        lastLoginAt: true,
+        createdAt: true,
+        addresses: { orderBy: { createdAt: 'desc' } },
+      },
+    });
+    if (!user) throw new NotFoundException('کاربر یافت نشد.');
+
+    const [orders, walletLedger, withdrawals, missingParts] = await Promise.all([
+      this.prisma.order.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        include: {
+          items: true,
+          shippingMethod: { select: { titleFa: true } },
+          payments: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { id: true, gateway: true, status: true, receiptImageUrl: true, refId: true },
+          },
+        },
+      }),
+      this.prisma.walletLedger.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      }),
+      this.prisma.withdrawalRequest.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.missingPartRequest.findMany({
+        where: { OR: [{ userId }, { phone: user.phone }] },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+    ]);
+
+    const walletBalanceToman = walletLedger[0]?.balanceAfterToman ?? BigInt(0);
+    return {
+      user,
+      walletBalanceToman,
+      walletLedger,
+      orders,
+      withdrawals,
+      missingParts,
+    };
+  }
+
+  async updateUserProfile(
+    adminId: string,
+    userId: string,
+    body: {
+      fullName?: string;
+      email?: string | null;
+      partnerCompanyName?: string | null;
+      partnerCreditLimit?: number;
+      role?: UserRole;
+      isPartnerApproved?: boolean;
+      isBlocked?: boolean;
+      telegramChatId?: string | null;
+    },
+  ) {
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(body.fullName !== undefined ? { fullName: body.fullName.trim() } : {}),
+        ...(body.email !== undefined ? { email: body.email?.trim() || null } : {}),
+        ...(body.partnerCompanyName !== undefined ? { partnerCompanyName: body.partnerCompanyName?.trim() || null } : {}),
+        ...(body.partnerCreditLimit !== undefined ? { partnerCreditLimit: BigInt(body.partnerCreditLimit) } : {}),
+        ...(body.role !== undefined ? { role: body.role } : {}),
+        ...(body.isPartnerApproved !== undefined ? { isPartnerApproved: body.isPartnerApproved } : {}),
+        ...(body.isBlocked !== undefined ? { isBlocked: body.isBlocked } : {}),
+        ...(body.telegramChatId !== undefined ? { telegramChatId: body.telegramChatId?.trim() || null } : {}),
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        actorUserId: adminId,
+        action: 'USER_PROFILE_UPDATE',
+        entityType: 'User',
+        entityId: userId,
+        afterJson: { fullName: updated.fullName, role: updated.role, isPartnerApproved: updated.isPartnerApproved, isBlocked: updated.isBlocked },
+      },
+    });
+    return updated;
   }
 
   async updateUserPartner(adminId: string, userId: string, dto: AdminUpdateUserPartnerDto) {

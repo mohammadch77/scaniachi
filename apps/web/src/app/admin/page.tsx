@@ -33,15 +33,23 @@ import {
   type AdminWithdrawalRow,
 } from '@/components/admin/AdminUsersFinanceAuditSection';
 import { DEFAULT_SITE_SETTINGS, mergeSiteSettings, type SiteSettingsMap } from '@/lib/site-settings';
+import {
+  AdminCardToCardManager,
+  AdminFxSourceManager,
+  AdminTelegramBotManager,
+} from '@/components/admin/AdminIntegrationsSection';
 
 type AdminTab =
   | 'overview'
   | 'products'
   | 'categories'
   | 'orders'
+  | 'cardToCard'
   | 'missing'
   | 'blog'
   | 'settings'
+  | 'fxSource'
+  | 'telegram'
   | 'cooperation'
   | 'users'
   | 'withdrawals'
@@ -296,35 +304,42 @@ export default function AdminDashboardPage() {
 
   const cardCls = dark ? 'border-slate-800 bg-slate-900 text-slate-100' : 'border-line bg-white text-ink';
 
+  const pendingReceiptsCount = orders.filter((o) => o.status === 'AWAITING_RECEIPT_REVIEW').length;
+
   const navGroups: Array<{
     title: string;
     items: Array<{ id: AdminTab; label: string; icon: IconName; badge?: number }>;
   }> = [
     {
       title: 'پیشخوان و گزارش‌ها',
-      items: [{ id: 'overview', label: 'داشبورد و نرخ دلار', icon: 'home' }],
+      items: [
+        { id: 'overview', label: 'داشبورد و خلاصه', icon: 'home' },
+        { id: 'fxSource', label: 'مرجع قیمت دلار (USD)', icon: 'globe' },
+      ],
     },
     {
-      title: 'فروشگاه و کاتالوگ',
+      title: 'فروشگاه و سفارش‌ها',
       items: [
         { id: 'products', label: 'محصولات و رسانه', icon: 'package', badge: products.length },
         { id: 'categories', label: 'دسته‌بندی‌ها', icon: 'grid', badge: categories.length },
         { id: 'orders', label: 'سفارش‌ها و بارنامه', icon: 'cart', badge: orders.length },
+        { id: 'cardToCard', label: 'کارت‌به‌کارت و رسیدها', icon: 'wallet', badge: pendingReceiptsCount },
         { id: 'missing', label: 'قطعات ناموجود', icon: 'search', badge: missingParts.length },
       ],
     },
     {
-      title: 'محتوا و صفحات سایت',
+      title: 'محتوا، ربات و صفحات',
       items: [
         { id: 'settings', label: 'تنظیمات کامل سایت', icon: 'sliders' },
         { id: 'blog', label: 'وبلاگ و مقالات سئو', icon: 'sparkles', badge: blogPosts.length },
+        { id: 'telegram', label: 'ربات تلگرام و نوتیف', icon: 'send' },
       ],
     },
     {
       title: 'کاربران، همکاری و مالی',
       items: [
+        { id: 'users', label: 'مدیریت کاربران و کیف پول', icon: 'user', badge: users.length },
         { id: 'cooperation', label: 'درخواست‌های همکاری', icon: 'user', badge: coopApps.length },
-        { id: 'users', label: 'مشتریان و همکاران', icon: 'user', badge: users.length },
         { id: 'withdrawals', label: 'برداشت کیف پول', icon: 'wallet', badge: withdrawals.length },
       ],
     },
@@ -703,6 +718,36 @@ export default function AdminDashboardPage() {
               orders={orders}
               cardCls={cardCls}
               onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
+
+          {tab === 'cardToCard' && (
+            <AdminCardToCardManager
+              initialConfig={siteSettings.cardToCard}
+              orders={orders}
+              cardCls={cardCls}
+              onSaved={loadAll}
+              showToast={showToast}
+            />
+          )}
+
+          {tab === 'fxSource' && (
+            <AdminFxSourceManager
+              initialConfig={siteSettings.fxConfig}
+              currentUsd={Number(usdRate) || fx.USD}
+              fxLogs={fxLogs}
+              cardCls={cardCls}
+              onSaved={loadAll}
+              showToast={showToast}
+            />
+          )}
+
+          {tab === 'telegram' && (
+            <AdminTelegramBotManager
+              initialConfig={siteSettings.telegramBot}
+              cardCls={cardCls}
+              onSaved={loadAll}
               showToast={showToast}
             />
           )}

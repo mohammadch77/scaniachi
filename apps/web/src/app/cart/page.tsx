@@ -8,6 +8,13 @@ import { AppIcon } from '@/components/icons';
 import { useStore } from '@/context/store-context';
 import { API_BASE } from '@/lib/api/client';
 
+interface CreatedOrderState {
+  id: string;
+  orderNumber: string;
+  payableToman: number;
+  paymentMethod: string;
+}
+
 export default function CartPage() {
   const router = useRouter();
   const {
@@ -17,14 +24,18 @@ export default function CartPage() {
     locale,
     isEn,
     fx,
+    settings,
     updateQty,
     removeFromCart,
     clearCart,
     showToast,
   } = useStore();
 
+  const c2c = settings.cardToCard;
   const [shippingCode, setShippingCode] = useState('barbary');
-  const [paymentMethod, setPaymentMethod] = useState<'GATEWAY' | 'BANK_TRANSFER'>('GATEWAY');
+  const [paymentMethod, setPaymentMethod] = useState<'BANK_TRANSFER' | 'GATEWAY'>(
+    c2c?.enabled !== false ? 'BANK_TRANSFER' : 'GATEWAY',
+  );
   const [address, setAddress] = useState({
     recipientName: '',
     recipientPhone: '',
@@ -33,8 +44,25 @@ export default function CartPage() {
     fullAddress: '',
     preferredCarrier: '',
   });
+  const [customerNote, setCustomerNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [orderNumber, setOrderNumber] = useState<string | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<CreatedOrderState | null>(null);
+
+  // Card-to-Card Receipt Upload State
+  const [receiptUrl, setReceiptUrl] = useState('');
+  const [refCode, setRefCode] = useState('');
+  const [uploadingReceipt, setUploadingReceipt] = useState(false);
+  const [submittingReceipt, setSubmittingReceipt] = useState(false);
+  const [receiptSubmitted, setReceiptSubmitted] = useState(false);
+
+  async function copyText(val: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(val);
+      showToast(isEn ? `${label} copied!` : `${label} کپی شد!`);
+    } catch {
+      showToast(val);
+    }
+  }
 
   async function submitCheckout(e: React.FormEvent) {
     e.preventDefault();
@@ -49,6 +77,7 @@ export default function CartPage() {
           shippingMethodCode: shippingCode,
           paymentMethod,
           address,
+          customerNote: customerNote.trim() || undefined,
         }),
       });
       if (res.status === 401) {
@@ -58,8 +87,18 @@ export default function CartPage() {
       }
       const data = await res.json();
       if (!res.ok) throw new Error(Array.isArray(data.message) ? data.message[0] : data.message);
-      setOrderNumber(data.order.orderNumber);
+      setCreatedOrder({
+        id: data.order.id,
+        orderNumber: data.order.orderNumber,
+        payableToman: Number(data.order.payableToman ?? cartSubtotalToman),
+        paymentMethod,
+      });
       clearCart();
+      showToast(
+        paymentMethod === 'BANK_TRANSFER'
+          ? 'سفارش ثبت شد! اکنون تصویر رسید کارت‌به‌کارت را بارگذاری کنید.'
+          : 'سفارش شما با موفقیت ثبت شد!',
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : isEn ? 'Checkout failed' : 'خطا در ثبت سفارش');
     } finally {
@@ -67,23 +106,235 @@ export default function CartPage() {
     }
   }
 
-  if (orderNumber) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-12 text-center">
-        <div className="rounded-hero border border-emerald-200 bg-white p-8 shadow-soft">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-            <AppIcon name="check" size={28} />
+  async function handleReceiptFile(file: File) {
+    setUploadingReceipt(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${API_BASE}/uploads/receipt`, {
+        method: 'POST',
+        credentials: 'include',
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'آپلود تصویر رسید ناموفق بود');
+      setReceiptUrl(data.url);
+      showToast(isEn ? 'Receipt image uploaded.' : 'تصویر رسید بارگذاری شد؛ اکنون دکمه‌ی ثبت رسید را بزنید.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'خطا در آپلود رسید');
+    } finally {
+      setUploadingReceipt(false);
+    }
+  }
+
+  async function handleConfirmReceipt(e: React.FormEvent) {
+    e.preventDefault();
+    if (!createdOrder || !receiptUrl) {
+      showToast(isEn ? 'Please upload your transfer receipt image first.' : 'ابتدا تصویر رسید واریز را انتخاب و آپلود کنید.');
+      return;
+    }
+    setSubmittingReceipt(true);
+    try {
+      const res = await fetch(`${API_BASE}/orders/${createdOrder.id}/receipt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          receiptImageUrl: receiptUrl,
+          refCode: refCode.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'ثبت رسید ناموفق بود');
+      setReceiptSubmitted(true);
+      showToast('رسید پرداخت ثبت شد و بلافاصله برای مدیریت ارسال گردید!');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'خطا در ثبت رسید');
+    } finally {
+      setSubmittingReceipt(false);
+    }
+  }
+
+  // Step 2: Order Placed -> Card-to-Card Transfer & Receipt Upload Screen
+  if (createdOrder) {
+    if (createdOrder.paymentMethod !== 'BANK_TRANSFER' || receiptSubmitted) {
+      return (
+        <div className="mx-auto max-w-xl px-4 py-12 text-center">
+          <div className="rounded-hero border border-emerald-200 bg-white p-8 shadow-soft">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+              <AppIcon name="check" size={28} />
+            </div>
+            <h1 className="mb-2 text-xl font-black text-scania-navy">
+              {receiptSubmitted
+                ? isEn
+                  ? 'Payment Receipt Submitted!'
+                  : 'رسید کارت‌به‌کارت با موفقیت ثبت شد!'
+                : isEn
+                  ? 'Order Confirmed!'
+                  : 'سفارش شما با موفقیت ثبت شد!'}
+            </h1>
+            <p className="mb-2 text-xs text-ink-soft">
+              {isEn ? 'Order Number: ' : 'شماره‌ی پیگیری سفارش: '}
+              <strong className="font-mono text-sm text-scania-blue">{createdOrder.orderNumber}</strong>
+            </p>
+            {receiptSubmitted && (
+              <p className="mb-5 text-xs leading-6 text-emerald-700">
+                {isEn
+                  ? 'Your transfer receipt has been sent to ScaniaChi management for final approval. You can track status in your account.'
+                  : 'تصویر رسید شما برای مدیریت اسکانیاچی (در پنل مدیریت و تلگرام) ارسال شد. پس از تأیید نهایی، پیامک و وضعیت سفارش در حساب کاربری شما به‌روزرسانی می‌شود.'}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-center gap-3">
+              <Link href="/account" className="inline-block rounded-full bg-scania-blue px-6 py-2.5 text-xs font-extrabold text-white">
+                {isEn ? 'View Order in Account' : 'پیگیری سفارش در پنل کاربری'}
+              </Link>
+              <Link href="/category/all" className="inline-block rounded-full border border-line px-5 py-2.5 text-xs font-bold text-scania-navy">
+                {isEn ? 'Back to Store' : 'بازگشت به فروشگاه'}
+              </Link>
+            </div>
           </div>
-          <h1 className="mb-2 text-xl font-black text-scania-navy">
-            {isEn ? 'Order Confirmed!' : 'سفارش شما با موفقیت ثبت شد!'}
-          </h1>
-          <p className="mb-4 text-xs text-ink-soft">
-            {isEn ? 'Order Number: ' : 'شماره‌ی پیگیری سفارش: '}
-            <strong className="font-mono text-scania-blue">{orderNumber}</strong>
+        </div>
+      );
+    }
+
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-8">
+        <div className="rounded-hero border border-blue-200 bg-white p-6 shadow-card sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
+            <div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-[11px] font-black text-emerald-700">
+                <AppIcon name="check" size={12} />
+                {isEn ? 'Order Registered — Awaiting Receipt' : 'سفارش ثبت شد — مرحله‌ی واریز و ارسال رسید'}
+              </span>
+              <h1 className="mt-2 text-lg font-black text-scania-navy sm:text-xl">
+                {isEn ? 'Card-to-Card Payment & Receipt Upload' : 'پرداخت کارت‌به‌کارت و بارگذاری رسید'}
+              </h1>
+            </div>
+            <div className="rounded-xl bg-scania-ice px-3.5 py-2 text-left">
+              <span className="block text-[10px] text-ink-muted">{isEn ? 'Order #' : 'شماره سفارش'}</span>
+              <strong dir="ltr" className="font-mono text-sm font-black text-scania-blue">
+                {createdOrder.orderNumber}
+              </strong>
+            </div>
+          </div>
+
+          <p className="text-xs leading-6 text-ink-soft">
+            {isEn ? c2c.instructionsEn : c2c.instructionsFa}
           </p>
-          <Link href="/account" className="inline-block rounded-full bg-scania-blue px-6 py-2.5 text-xs font-extrabold text-white">
-            {isEn ? 'View Order in Account' : 'مشاهده‌ی سفارش در پنل کاربری'}
-          </Link>
+
+          {/* Bank Card Visual Box */}
+          <div className="rounded-2xl bg-gradient-to-l from-scania-deep via-scania-navy to-scania-blue p-5 text-white shadow-soft space-y-3">
+            <div className="flex items-center justify-between text-xs text-blue-200">
+              <span>{c2c.bankName || 'کارت بانکی اسکانیاچی'}</span>
+              <span>{isEn ? 'Payable Amount' : 'مبلغ قابل واریز'}</span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <strong dir="ltr" className="font-mono text-lg font-black tracking-widest sm:text-xl">
+                  {c2c.cardNumber}
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => copyText(c2c.cardNumber.replace(/[-\s]/g, ''), isEn ? 'Card number' : 'شماره کارت')}
+                  className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white hover:bg-white/25"
+                >
+                  <AppIcon name="copy" size={12} />
+                  {isEn ? 'Copy' : 'کپی'}
+                </button>
+              </div>
+              <strong className="rounded-full bg-white px-4 py-1.5 text-sm font-black text-scania-navy tabular-nums">
+                {createdOrder.payableToman.toLocaleString(isEn ? 'en-US' : 'fa-IR')} {isEn ? 'Toman' : 'تومان'}
+              </strong>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-2.5 text-xs text-blue-100">
+              <span>
+                {isEn ? 'Account Holder: ' : 'به‌نام: '}
+                <strong className="text-white">{c2c.cardHolderName}</strong>
+              </span>
+              {c2c.shabaNumber && (
+                <span dir="ltr" className="font-mono text-[11px] text-blue-100">
+                  {c2c.shabaNumber}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Receipt Upload Form */}
+          <form onSubmit={handleConfirmReceipt} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-black text-scania-navy">
+                {isEn ? 'Upload Payment Receipt Image (JPG / PNG) *' : 'بارگذاری تصویر فیش / رسید واریز (اجباری) *'}
+              </label>
+
+              {receiptUrl && (
+                <div className="mb-3 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                  <img src={receiptUrl} alt="Receipt" className="h-20 w-20 rounded-lg border border-white object-cover shadow-xs" />
+                  <div className="text-xs">
+                    <strong className="block text-emerald-800">{isEn ? 'Receipt uploaded!' : 'تصویر رسید با موفقیت آپلود شد!'}</strong>
+                    <span className="text-[11px] text-emerald-700">
+                      {isEn ? 'Click submit below to notify management.' : 'اکنون دکمه‌ی «ارسال رسید برای تأیید نهایی» را بزنید.'}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-scania-blue/60 bg-scania-ice/40 p-5 text-center transition hover:bg-scania-ice">
+                <AppIcon name="plus" size={22} className="text-scania-blue" />
+                <span className="text-xs font-extrabold text-scania-navy">
+                  {uploadingReceipt
+                    ? isEn
+                      ? 'Uploading receipt...'
+                      : 'در حال آپلود تصویر رسید...'
+                    : receiptUrl
+                      ? isEn
+                        ? 'Change Receipt Image'
+                        : 'تغییر تصویر رسید واریز'
+                      : isEn
+                        ? 'Click to select receipt screenshot / photo'
+                        : 'برای انتخاب عکس یا اسکرین‌شات رسید واریز کلیک کنید'}
+                </span>
+                <span className="text-[10px] text-ink-muted">JPG / PNG / WebP · حداکثر ۵ مگابایت</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleReceiptFile(f);
+                  }}
+                />
+              </label>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-scania-navy">
+                {isEn ? 'Tracking / Last 4 Card Digits (Optional)' : 'شماره پیگیری یا ۴ رقم آخر کارت واریزکننده (اختیاری)'}
+              </label>
+              <input
+                dir="ltr"
+                value={refCode}
+                onChange={(e) => setRefCode(e.target.value)}
+                placeholder="مثلاً: 4821 یا 987654321"
+                className="w-full rounded-xl border border-line bg-surface-canvas px-3.5 py-2.5 text-left font-mono text-xs outline-none focus:border-scania-blue focus:bg-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={!receiptUrl || submittingReceipt}
+              className="w-full rounded-full bg-emerald-600 py-3.5 text-sm font-black text-white shadow-soft transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {submittingReceipt
+                ? isEn
+                  ? 'Sending receipt...'
+                  : 'در حال ارسال رسید برای مدیریت...'
+                : isEn
+                  ? 'Submit Receipt for Approval'
+                  : 'ارسال نهایی رسید برای تأیید مدیریت'}
+            </button>
+          </form>
         </div>
       </div>
     );
@@ -160,6 +411,7 @@ export default function CartPage() {
               <input required placeholder={isEn ? 'Province *' : 'استان *'} value={address.province} onChange={(e) => setAddress({ ...address, province: e.target.value })} className="rounded-xl border border-line bg-surface-canvas px-3.5 py-2.5 text-xs outline-none focus:border-scania-blue focus:bg-white" />
               <input required placeholder={isEn ? 'City *' : 'شهر *'} value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} className="rounded-xl border border-line bg-surface-canvas px-3.5 py-2.5 text-xs outline-none focus:border-scania-blue focus:bg-white" />
               <textarea required rows={2} placeholder={isEn ? 'Full Delivery Address *' : 'نشانی کامل تحویل *'} value={address.fullAddress} onChange={(e) => setAddress({ ...address, fullAddress: e.target.value })} className="rounded-xl border border-line bg-surface-canvas px-3.5 py-2.5 text-xs outline-none focus:border-scania-blue focus:bg-white sm:col-span-2" />
+              <input placeholder={isEn ? 'Order Note (Optional)' : 'توضیحات تکمیلی سفارش یا نام باربری دلخواه (اختیاری)'} value={customerNote} onChange={(e) => setCustomerNote(e.target.value)} className="rounded-xl border border-line bg-surface-canvas px-3.5 py-2.5 text-xs outline-none focus:border-scania-blue focus:bg-white sm:col-span-2" />
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -176,15 +428,30 @@ export default function CartPage() {
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <label className={`flex flex-1 cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-bold ${paymentMethod === 'GATEWAY' ? 'border-scania-blue bg-scania-ice text-scania-blue' : 'border-line'}`}>
-                <input type="radio" name="pay" checked={paymentMethod === 'GATEWAY'} onChange={() => setPaymentMethod('GATEWAY')} />
-                {isEn ? 'Online Bank Gateway' : 'پرداخت آنلاین بانکی'}
-              </label>
-              <label className={`flex flex-1 cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-bold ${paymentMethod === 'BANK_TRANSFER' ? 'border-scania-blue bg-scania-ice text-scania-blue' : 'border-line'}`}>
-                <input type="radio" name="pay" checked={paymentMethod === 'BANK_TRANSFER'} onChange={() => setPaymentMethod('BANK_TRANSFER')} />
-                {isEn ? 'Bank Transfer / Receipt' : 'کارت‌به‌کارت / واریز'}
-              </label>
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2">
+                <label className={`flex flex-1 cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-bold ${paymentMethod === 'BANK_TRANSFER' ? 'border-scania-blue bg-scania-ice text-scania-blue' : 'border-line'}`}>
+                  <input type="radio" name="pay" checked={paymentMethod === 'BANK_TRANSFER'} onChange={() => setPaymentMethod('BANK_TRANSFER')} />
+                  <span>
+                    {isEn ? 'Card-to-Card Transfer (Upload Receipt)' : 'پرداخت کارت‌به‌کارت (آپلود رسید و تأیید مدیریت)'}
+                  </span>
+                </label>
+                {c2c?.gatewayEnabled && (
+                  <label className={`flex flex-1 cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-bold ${paymentMethod === 'GATEWAY' ? 'border-scania-blue bg-scania-ice text-scania-blue' : 'border-line'}`}>
+                    <input type="radio" name="pay" checked={paymentMethod === 'GATEWAY'} onChange={() => setPaymentMethod('GATEWAY')} />
+                    {isEn ? 'Online Bank Gateway' : 'پرداخت آنلاین بانکی'}
+                  </label>
+                )}
+              </div>
+
+              {paymentMethod === 'BANK_TRANSFER' && (
+                <div className="rounded-xl border border-blue-200 bg-scania-ice/60 p-3 text-[11px] leading-6 text-scania-navy">
+                  <strong>{isEn ? 'Card-to-Card Active: ' : 'پرداخت کارت‌به‌کارت فعال است: '}</strong>
+                  {isEn
+                    ? 'After clicking "Place Order", you will see the official bank card number and upload your payment receipt image.'
+                    : `پس از زدن دکمه‌ی ثبت سفارش، شماره‌کارت رسمی (${c2c.bankName} — به‌نام ${c2c.cardHolderName}) نمایش داده می‌شود و تصویر رسید پرداخت را بارگذاری می‌کنید.`}
+                </div>
+              )}
             </div>
           </form>
         </div>
@@ -210,7 +477,17 @@ export default function CartPage() {
               disabled={submitting}
               className="w-full rounded-full bg-scania-blue py-3.5 text-sm font-black text-white shadow-soft transition hover:bg-scania-blueHover disabled:opacity-50"
             >
-              {submitting ? (isEn ? 'Submitting...' : 'در حال ثبت سفارش...') : (isEn ? 'Place Order' : 'ثبت نهایی سفارش')}
+              {submitting
+                ? isEn
+                  ? 'Submitting...'
+                  : 'در حال ثبت سفارش...'
+                : paymentMethod === 'BANK_TRANSFER'
+                  ? isEn
+                    ? 'Place Order & Upload Receipt'
+                    : 'ثبت سفارش و مرحله‌ی کارت‌به‌کارت'
+                  : isEn
+                    ? 'Place Order'
+                    : 'ثبت نهایی سفارش'}
             </button>
           </div>
         </div>

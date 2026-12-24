@@ -172,7 +172,11 @@ export class OrdersService {
           paidAt: isFullyPaidByWallet ? new Date() : null,
           items: { create: preparedItems },
         },
-        include: { items: true, shippingMethod: true },
+        include: {
+          items: true,
+          shippingMethod: true,
+          user: { select: { fullName: true, phone: true } },
+        },
       });
 
       // Atomic immutable ledger debit when using Wallet or Hybrid checkout
@@ -205,7 +209,10 @@ export class OrdersService {
           data: {
             orderId: order.id,
             userId: user.sub,
-            gateway: process.env.PAYMENT_GATEWAY || 'sandbox',
+            gateway:
+              dto.paymentMethod === PaymentMethod.BANK_TRANSFER
+                ? 'card-to-card'
+                : process.env.PAYMENT_GATEWAY || 'sandbox',
             authority,
             amountToman: payableToman,
             status: PaymentStatus.INITIATED,
@@ -232,6 +239,80 @@ export class OrdersService {
     return result;
   }
 
+  async submitCardToCardReceipt(
+    userId: string,
+    orderId: string,
+    body: { receiptImageUrl: string; refCode?: string },
+  ) {
+    if (!body.receiptImageUrl?.trim()) {
+      throw new BadRequestException('تصویر رسید کارت‌به‌کارت الزامی است.');
+    }
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, userId },
+      include: {
+        user: { select: { fullName: true, phone: true } },
+        items: true,
+        payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    });
+    if (!order) throw new NotFoundException('سفارش مورد نظر یافت نشد.');
+
+    const latestPayment = order.payments[0];
+    if (latestPayment) {
+      await this.prisma.paymentTransaction.update({
+        where: { id: latestPayment.id },
+        data: {
+          gateway: 'card-to-card',
+          receiptImageUrl: body.receiptImageUrl.trim(),
+          refId: body.refCode?.trim() || latestPayment.refId,
+          status: PaymentStatus.INITIATED,
+        },
+      });
+    } else {
+      await this.prisma.paymentTransaction.create({
+        data: {
+          orderId: order.id,
+          userId,
+          gateway: 'card-to-card',
+          authority: `C2C-${crypto.randomBytes(10).toString('hex')}`,
+          amountToman: order.payableToman,
+          receiptImageUrl: body.receiptImageUrl.trim(),
+          refId: body.refCode?.trim() || null,
+          status: PaymentStatus.INITIATED,
+        },
+      });
+    }
+
+    const updated = await this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        status: OrderStatus.AWAITING_RECEIPT_REVIEW,
+        paymentMethod: PaymentMethod.BANK_TRANSFER,
+      },
+    });
+
+    const itemsSummary = order.items.map((i) => `${i.titleFa} ×${i.quantity}`).join('، ');
+    this.telegram
+      .notifyPaymentReceipt({
+        orderNumber: order.orderNumber,
+        customerName: order.user.fullName,
+        phone: order.user.phone,
+        amountToman: order.payableToman,
+        receiptImageUrl: body.receiptImageUrl.trim(),
+        refCode: body.refCode?.trim() || null,
+        itemsSummary,
+      })
+      .catch(() => undefined);
+
+    return {
+      ok: true,
+      orderId: updated.id,
+      orderNumber: updated.orderNumber,
+      status: updated.status,
+      message: 'رسید پرداخت کارت‌به‌کارت با موفقیت ثبت شد و برای تأیید به مدیریت ارسال گردید.',
+    };
+  }
+
   async myOrders(userId: string) {
     return this.prisma.order.findMany({
       where: { userId },
@@ -240,6 +321,11 @@ export class OrdersService {
       include: {
         items: true,
         shippingMethod: { select: { titleFa: true, isFreightCollect: true } },
+        payments: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { id: true, gateway: true, status: true, receiptImageUrl: true, refId: true },
+        },
       },
     });
   }

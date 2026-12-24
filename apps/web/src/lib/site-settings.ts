@@ -42,6 +42,7 @@ export interface SiteSettingsMap {
     secondaryBtnUrl: string;
   };
   homeSections: {
+    homeProductsLimit: number;
     latestTitleFa: string;
     latestHighlightFa: string;
     latestTitleEn: string;
@@ -56,6 +57,12 @@ export interface SiteSettingsMap {
     missingCtaSubtitleEn: string;
     missingCtaBtnFa: string;
     missingCtaBtnEn: string;
+    blogSectionTitleFa: string;
+    blogSectionHighlightFa: string;
+    blogSectionTitleEn: string;
+    blogSectionHighlightEn: string;
+    blogSectionBtnFa: string;
+    blogSectionBtnEn: string;
     trustItemsFa: TrustFeatureItem[];
     trustItemsEn: TrustFeatureItem[];
   };
@@ -160,6 +167,36 @@ export interface SiteSettingsMap {
     developerCreditFa: string;
     developerCreditEn: string;
   };
+  cardToCard: {
+    enabled: boolean;
+    gatewayEnabled: boolean;
+    cardNumber: string;
+    shabaNumber: string;
+    cardHolderName: string;
+    bankName: string;
+    instructionsFa: string;
+    instructionsEn: string;
+  };
+  fxConfig: {
+    enabled: boolean;
+    sourceUrl: string;
+    sourceName: string;
+    unit: 'TOMAN' | 'RIAL';
+    customRegex: string;
+    intervalMinutes: number;
+  };
+  telegramBot: {
+    enabled: boolean;
+    botToken: string;
+    botUsername: string;
+    adminChatIds: string;
+    notifyOnOrder: boolean;
+    notifyOnReceipt: boolean;
+    notifyOnMissingPart: boolean;
+    notifyOnCooperation: boolean;
+    notifyOnWithdrawal: boolean;
+    notifyOnNewUser: boolean;
+  };
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
@@ -198,6 +235,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
     secondaryBtnUrl: '/request-part',
   },
   homeSections: {
+    homeProductsLimit: 8,
     latestTitleFa: 'جدیدترین قطعات',
     latestHighlightFa: 'استوک اروپایی اسکانیا',
     latestTitleEn: 'Latest',
@@ -214,6 +252,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
       'Submit the part name, OEM Part Number, or truck model so our sourcing team checks our central warehouse and contacts you.',
     missingCtaBtnFa: 'ثبت درخواست قطعه‌ی ناموجود',
     missingCtaBtnEn: 'Submit Missing Part Inquiry',
+    blogSectionTitleFa: 'آخرین مقالات و',
+    blogSectionHighlightFa: 'راهنمای فنی اسکانیا',
+    blogSectionTitleEn: 'Latest',
+    blogSectionHighlightEn: 'Scania Technical Articles',
+    blogSectionBtnFa: 'مشاهده‌ی همه‌ی مقالات وبلاگ',
+    blogSectionBtnEn: 'View All Blog Articles',
     trustItemsFa: [
       { icon: 'shield', title: 'تضمین اصالت اروپایی', desc: 'استوک اصلی تست‌شده با مهلت تست فنی' },
       { icon: 'truck', title: 'ارسال فوری به سراسر کشور', desc: 'باربری مطمئن، تیپاکس و تحویل حضوری' },
@@ -351,6 +395,38 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
     copyrightEn: '© All rights reserved for ScaniaChi Genuine Scania Parts.',
     developerCreditFa: 'سن استدیو (scenestudio.ir)',
     developerCreditEn: 'Scene Studio (scenestudio.ir)',
+  },
+  cardToCard: {
+    enabled: true,
+    gatewayEnabled: false,
+    cardNumber: '6037-9975-0000-0000',
+    shabaNumber: '',
+    cardHolderName: 'جوادزاده (اسکانیاچی)',
+    bankName: 'بانک ملی ایران',
+    instructionsFa:
+      'لطفاً مبلغ دقیق سفارش را به شماره‌کارت زیر واریز نموده و تصویر فیش/رسید پرداخت را بارگذاری کنید تا پس از تأیید مدیریت، ارسال قطعه انجام شود.',
+    instructionsEn:
+      'Please transfer the exact order amount to the card below and upload your transfer receipt image for admin confirmation.',
+  },
+  fxConfig: {
+    enabled: true,
+    sourceUrl: 'https://alanchand.com/currencies-price/usd',
+    sourceName: 'alanchand.com',
+    unit: 'TOMAN',
+    customRegex: '',
+    intervalMinutes: 60,
+  },
+  telegramBot: {
+    enabled: true,
+    botToken: '',
+    botUsername: '@scaniachi_bot',
+    adminChatIds: '',
+    notifyOnOrder: true,
+    notifyOnReceipt: true,
+    notifyOnMissingPart: true,
+    notifyOnCooperation: true,
+    notifyOnWithdrawal: true,
+    notifyOnNewUser: true,
   },
 };
 

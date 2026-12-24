@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { ProductCard } from './ProductCard';
+import { AppIcon } from '@/components/icons';
 import type { ProductDto } from '@/lib/api/types';
 import { useStore } from '@/context/store-context';
 
@@ -9,13 +11,22 @@ export function HomeProductsSection({ products }: { products: ProductDto[] }) {
   const { isEn, settings } = useStore();
   const [tab, setTab] = useState<'all' | 'ecu' | 'sale' | 'video'>('all');
   const hs = settings.homeSections;
+  const maxItems = Math.max(4, Math.min(16, Number(hs.homeProductsLimit) || 8));
 
   const filtered = products.filter((p) => {
-    if (tab === 'ecu') return p.category?.slug === 'scania-ecu-board' || p.category?.slug === 'scania-sensors' || p.category?.slug === 'scania-steering-sensors';
+    if (tab === 'ecu')
+      return (
+        p.category?.slug === 'scania-ecu-board' ||
+        p.category?.slug === 'scania-sensors' ||
+        p.category?.slug === 'scania-steering-sensors'
+      );
     if (tab === 'sale') return Boolean(p.compareAtPriceToman && p.compareAtPriceToman > p.priceToman);
     if (tab === 'video') return p.hasVideo;
     return true;
   });
+
+  const visible = filtered.slice(0, maxItems);
+  const hasMore = filtered.length > visible.length || products.length > visible.length;
 
   return (
     <section className="mb-8 sm:mb-10">
@@ -57,10 +68,26 @@ export function HomeProductsSection({ products }: { products: ProductDto[] }) {
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-        {filtered.map((product) => (
+        {visible.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}
       </div>
+
+      {hasMore && (
+        <div className="mt-5 flex justify-center">
+          <Link
+            href="/category/all"
+            className="inline-flex items-center gap-2 rounded-full border border-scania-blue bg-white px-6 py-2.5 text-xs font-extrabold text-scania-blue shadow-soft transition hover:bg-scania-blue hover:text-white"
+          >
+            <span>
+              {isEn
+                ? `View All Parts in Store (${products.length} items)`
+                : `مشاهده‌ی همه‌ی قطعات در فروشگاه (${products.length.toLocaleString('fa-IR')} قطعه)`}
+            </span>
+            <AppIcon name="arrowLeft" size={14} className={isEn ? 'rotate-180' : ''} />
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

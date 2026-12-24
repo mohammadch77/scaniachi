@@ -391,6 +391,21 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>حداکثر تعداد محصولات نمایشی در صفحه‌ی اصلی (برای جلوگیری از اسکرول طولانی)</label>
+                <select
+                  value={s.homeSections.homeProductsLimit ?? 8}
+                  onChange={(e) =>
+                    setS({ ...s, homeSections: { ...s.homeSections, homeProductsLimit: Number(e.target.value) } })
+                  }
+                  className={inputCls}
+                >
+                  <option value={4}>۴ محصول (۱ ردیف در دسکتاپ)</option>
+                  <option value={8}>۸ محصول (۲ ردیف در دسکتاپ — پیشنهادی)</option>
+                  <option value={12}>۱۲ محصول (۳ ردیف در دسکتاپ)</option>
+                  <option value={16}>۱۶ محصول (۴ ردیف در دسکتاپ)</option>
+                </select>
+              </div>
               <div>
                 <label className={labelCls}>تیتر بخش محصولات (بخش اول + بخش آبی)</label>
                 <div className="grid grid-cols-2 gap-2">

@@ -2,11 +2,15 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PaymentStatus, Prisma, WalletTxType, WithdrawalStatus } from '@prisma/client';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { TelegramService } from '../telegram/telegram.service';
 import { AdminAdjustWalletDto, RequestWithdrawalDto, ReviewWithdrawalDto } from './wallet.dto';
 
 @Injectable()
 export class WalletService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly telegram: TelegramService,
+  ) {}
 
   /**
    * Concurrency-safe, immutable append-only ledger writer.
@@ -164,8 +168,8 @@ export class WalletService {
 
   async requestWithdrawal(userId: string, dto: RequestWithdrawalDto) {
     const amount = BigInt(dto.amountToman);
-    return this.prisma.$transaction(async (tx) => {
-      const withdrawal = await tx.withdrawalRequest.create({
+    const withdrawal = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.withdrawalRequest.create({
         data: {
           userId,
           amountToman: amount,
@@ -173,6 +177,7 @@ export class WalletService {
           accountHolder: dto.accountHolder.trim(),
           status: WithdrawalStatus.PENDING,
         },
+        include: { user: { select: { fullName: true, phone: true } } },
       });
 
       // Immediately lock funds in immutable ledger (cash balance only — credit limit NOT withdrawable)
@@ -181,12 +186,15 @@ export class WalletService {
         txType: WalletTxType.WITHDRAWAL_LOCK,
         amountToman: -amount,
         reason: `مسدودسازی بابت درخواست برداشت به شبا ${dto.iban}`,
-        idempotencyKey: `withdrawal-lock:${withdrawal.id}`,
+        idempotencyKey: `withdrawal-lock:${created.id}`,
         allowPartnerCredit: false,
       });
 
-      return withdrawal;
+      return created;
     });
+
+    this.telegram.notifyWithdrawalRequest(withdrawal).catch(() => undefined);
+    return withdrawal;
   }
 
   async listWithdrawalsForAdmin(status?: WithdrawalStatus) {

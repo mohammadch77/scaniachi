@@ -1,11 +1,12 @@
 import type { BootstrapPayload, CategoryDto, ProductDto } from './types';
 import { DEFAULT_SITE_SETTINGS } from '@/lib/site-settings';
 
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 
 const SERVER_API_BASE =
   typeof window === 'undefined'
-    ? process.env.INTERNAL_API_URL || API_BASE
+    ? process.env.INTERNAL_API_URL ||
+      (API_BASE.startsWith('http') ? API_BASE : 'http://127.0.0.1:4000/api/v1')
     : API_BASE;
 
 // Seed-aligned SSR fallback catalog (guarantees clean SSR build & zero blank screens if API is restarting)

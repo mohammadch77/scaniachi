@@ -4,6 +4,7 @@ import { IsOptional, IsString, Length, Matches } from 'class-validator';
 import { normalizeIranPhone } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload, CurrentUser, OptionalJwtAuthGuard } from '../../common/guards/auth.guards';
+import { TelegramService } from '../telegram/telegram.service';
 
 export class CreateMissingPartDto {
   @IsString()
@@ -32,11 +33,19 @@ export class CreateMissingPartDto {
   @IsString()
   @Length(0, 1000)
   description?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 500)
+  imageUrl?: string;
 }
 
 @Controller('missing-parts')
 export class MissingPartsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly telegram: TelegramService,
+  ) {}
 
   @Post()
   @UseGuards(OptionalJwtAuthGuard)
@@ -51,8 +60,10 @@ export class MissingPartsController {
         partNumber: dto.partNumber?.trim() || null,
         truckModel: dto.truckModel?.trim() || null,
         description: dto.description?.trim() || null,
+        imageUrl: dto.imageUrl?.trim() || null,
       },
     });
+    this.telegram.notifyMissingPart(rec).catch(() => undefined);
     return {
       id: rec.id,
       status: rec.status,

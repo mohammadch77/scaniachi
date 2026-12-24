@@ -12,6 +12,7 @@ import * as crypto from 'crypto';
 import { normalizeIranPhone } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload } from '../../common/guards/auth.guards';
+import { TelegramService } from '../telegram/telegram.service';
 
 @Injectable()
 export class AuthService {
@@ -20,6 +21,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly telegram: TelegramService,
   ) {}
 
   private sha256(value: string): string {
@@ -101,6 +103,7 @@ export class AuthService {
           lastLoginAt: new Date(),
         },
       });
+      this.telegram.notifyNewUser({ fullName: user.fullName, phone: user.phone }).catch(() => undefined);
     } else {
       if (user.isBlocked || user.deletedAt) {
         throw new ForbiddenException('حساب کاربری شما مسدود شده است. با پشتیبانی تماس بگیرید.');

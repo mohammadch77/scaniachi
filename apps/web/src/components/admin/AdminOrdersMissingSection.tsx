@@ -7,14 +7,24 @@ export interface AdminOrderRow {
   id: string;
   orderNumber: string;
   status: string;
+  paymentMethod?: string;
   subtotalToman: number;
   discountToman: number;
+  payableToman?: number;
   trackingCode?: string | null;
   adminNote?: string | null;
   createdAt: string;
   user: { fullName: string; phone: string; isPartnerApproved: boolean };
   shippingMethod?: { titleFa: string } | null;
   items: Array<{ titleFa: string; partNumber: string; quantity: number }>;
+  payments?: Array<{
+    id: string;
+    gateway: string;
+    status: string;
+    amountToman: number;
+    receiptImageUrl?: string | null;
+    refId?: string | null;
+  }>;
 }
 
 export interface AdminMissingPartRow {
@@ -150,6 +160,16 @@ export function AdminOrdersManager({
                     <div className="font-bold tabular-nums">
                       مبلغ: {(Number(o.subtotalToman) - Number(o.discountToman)).toLocaleString('fa-IR')} تومان
                       {o.shippingMethod?.titleFa ? ` · ${o.shippingMethod.titleFa}` : ''}
+                      {o.payments?.[0]?.receiptImageUrl && (
+                        <a
+                          href={o.payments[0].receiptImageUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mr-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800 hover:bg-amber-200"
+                        >
+                          مشاهده رسید کارت‌به‌کارت ↗
+                        </a>
+                      )}
                     </div>
                   </div>
 

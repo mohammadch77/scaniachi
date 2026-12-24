@@ -2,11 +2,15 @@ import { Body, Controller, Get, NotFoundException, Param, Post, Query, UseGuards
 import { normalizeIranPhone } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload, CurrentUser, JwtAuthGuard, OptionalJwtAuthGuard } from '../../common/guards/auth.guards';
-import { mergeSiteSettings } from './default-settings';
+import { mergeSiteSettings, sanitizePublicSettings } from './default-settings';
+import { TelegramService } from '../telegram/telegram.service';
 
 @Controller('cms')
 export class CmsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly telegram: TelegramService,
+  ) {}
 
   async getMergedSettings() {
     const rows = await this.prisma.siteSetting.findMany();
@@ -14,7 +18,7 @@ export class CmsController {
     for (const row of rows) {
       raw[row.key] = row.value;
     }
-    return mergeSiteSettings(raw);
+    return sanitizePublicSettings(mergeSiteSettings(raw));
   }
 
   @Get('settings')
@@ -80,7 +84,7 @@ export class CmsController {
     },
   ) {
     const phone = normalizeIranPhone(body.phone);
-    return this.prisma.partnerApplication.create({
+    const created = await this.prisma.partnerApplication.create({
       data: {
         userId: user?.sub ?? null,
         fullName: body.fullName.trim(),
@@ -91,6 +95,8 @@ export class CmsController {
         description: body.description?.trim() || null,
       },
     });
+    this.telegram.notifyCooperationApplication(created).catch(() => undefined);
+    return created;
   }
 
   @Get('cooperation/my')

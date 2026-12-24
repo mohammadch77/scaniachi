@@ -87,9 +87,23 @@ export interface ProductDto {
   }>;
 }
 
+export interface BlogPostSummaryDto {
+  id: string;
+  slug: string;
+  titleFa: string;
+  titleEn?: string | null;
+  excerptFa?: string | null;
+  excerptEn?: string | null;
+  coverImageUrl?: string | null;
+  coverImageAlt?: string | null;
+  publishedAt?: string | null;
+  category?: { slug: string; nameFa: string; nameEn?: string | null } | null;
+}
+
 export interface BootstrapPayload {
   fx: FxRatesSnapshot & { updatedAt: string };
   categories: CategoryDto[];
   featuredProducts: ProductDto[];
   siteSettings?: SiteSettingsMap;
+  latestBlogPosts?: BlogPostSummaryDto[];
 }
