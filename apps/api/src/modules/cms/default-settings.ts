@@ -227,6 +227,10 @@ export const DEFAULT_SITE_SETTINGS = {
     notifyOnWithdrawal: true,
     notifyOnNewUser: true,
   },
+  seoConfig: {
+    googleSiteVerification: '',
+    bingSiteVerification: '',
+  },
 };
 
 export function sanitizePublicSettings(settings: SiteSettingsMap): SiteSettingsMap {

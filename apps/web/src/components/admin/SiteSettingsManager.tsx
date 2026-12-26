@@ -249,6 +249,54 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
               </div>
             </div>
           </div>
+
+          {/* Google Search Console & SEO Verification Card */}
+          <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-black">تأیید مالکیت گوگل سرچ کنسول (Google Search Console) و سئو</h2>
+                <p className="text-[11px] text-ink-muted">
+                  کد HTML Tag دریافتی از Google Search Console را اینجا قرار دهید؛ نقشه‌ی سایت زنده در{' '}
+                  <span dir="ltr" className="font-mono text-scania-blue">https://scaniachi.ir/sitemap.xml</span>{' '}
+                  به‌صورت خودکار برای گوگل فعال است.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => saveKey('seoConfig', s.seoConfig)}
+                disabled={savingKey === 'seoConfig'}
+                className="rounded-full bg-scania-blue px-4 py-1.5 text-xs font-extrabold text-white"
+              >
+                {savingKey === 'seoConfig' ? 'در حال ذخیره...' : 'ذخیره کد سرچ کنسول'}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>کد تأیید گوگل سرچ کنسول (مقدار content داخل متاتگ google-site-verification)</label>
+                <input
+                  dir="ltr"
+                  value={s.seoConfig?.googleSiteVerification || ''}
+                  onChange={(e) =>
+                    setS({ ...s, seoConfig: { ...s.seoConfig, googleSiteVerification: e.target.value } })
+                  }
+                  placeholder="مثلاً: aBcDeFgHiJkLmNoPqRsTuVwXyZ123456"
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>کد تأیید Bing Webmaster (اختیاری)</label>
+                <input
+                  dir="ltr"
+                  value={s.seoConfig?.bingSiteVerification || ''}
+                  onChange={(e) =>
+                    setS({ ...s, seoConfig: { ...s.seoConfig, bingSiteVerification: e.target.value } })
+                  }
+                  placeholder="اختیاری"
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

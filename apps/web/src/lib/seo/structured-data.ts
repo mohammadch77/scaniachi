@@ -12,8 +12,8 @@ export function buildOrganizationJsonLd() {
     description: SITE_BRAND.taglineFa,
     telephone: '+989153441442',
     sameAs: [SITE_BRAND.telegramUrl, SITE_BRAND.instagramUrl],
-    areaServed: ['IR', 'IQ'],
-    availableLanguage: ['fa', 'ar'],
+    areaServed: 'IR',
+    availableLanguage: ['fa', 'en'],
   };
 }
 

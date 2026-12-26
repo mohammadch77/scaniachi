@@ -197,6 +197,10 @@ export interface SiteSettingsMap {
     notifyOnWithdrawal: boolean;
     notifyOnNewUser: boolean;
   };
+  seoConfig: {
+    googleSiteVerification: string;
+    bingSiteVerification: string;
+  };
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
@@ -427,6 +431,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
     notifyOnCooperation: true,
     notifyOnWithdrawal: true,
     notifyOnNewUser: true,
+  },
+  seoConfig: {
+    googleSiteVerification: '',
+    bingSiteVerification: '',
   },
 };
 

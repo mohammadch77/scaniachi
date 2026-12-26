@@ -14,10 +14,21 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_BRAND.nameFa}`,
   },
   description:
-    'واردکننده مستقیم بردهای الکترونیکی ECU، کلیدهای اتاق و داشبورد، فلت فرمان، سنسورها و قطعات استوک اصلی اروپایی اسکانیا سری R، S، G و P با تست فنی و ارسال سریع به ایران و عراق.',
+    'واردکننده و عرضه‌کننده‌ی تخصصی انواع بردهای الکترونیکی ECU، سنسورجات، لوازم برقی و مکانیکی موتوری، گیربکس، ریتارد، اتاق و شاسی و لوازم استوک اصلی اروپایی اسکانیا با تست سلامت و ارسال سریع به سراسر کشور.',
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
+  },
   alternates: {
     canonical: SITE_URL,
-    languages: { 'fa-IR': SITE_URL, 'ar-IQ': `${SITE_URL}?lang=ar` },
+    languages: { 'fa-IR': SITE_URL, en: `${SITE_URL}?lang=en` },
   },
   openGraph: {
     type: 'website',
@@ -31,10 +42,17 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const bootstrap = await fetchBootstrap();
+  const googleVerify =
+    bootstrap.siteSettings?.seoConfig?.googleSiteVerification?.trim() ||
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ||
+    '';
+  const bingVerify = bootstrap.siteSettings?.seoConfig?.bingSiteVerification?.trim() || '';
 
   return (
     <html lang="fa" dir="rtl">
       <head>
+        {googleVerify && <meta name="google-site-verification" content={googleVerify} />}
+        {bingVerify && <meta name="msvalidate.01" content={bingVerify} />}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(buildOrganizationJsonLd()) }}
