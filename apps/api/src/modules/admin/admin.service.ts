@@ -795,10 +795,18 @@ export class AdminService {
   }
 
   async updateSiteSetting(adminId: string, key: string, value: unknown) {
+    let sanitizedValue = value;
+    // Security Lock: Developer credit in footer is permanently locked and cannot be altered via API
+    if (key === 'footer' && value && typeof value === 'object' && !Array.isArray(value)) {
+      const rest = { ...(value as Record<string, unknown>) };
+      delete rest.developerCreditFa;
+      delete rest.developerCreditEn;
+      sanitizedValue = rest;
+    }
     const saved = await this.prisma.siteSetting.upsert({
       where: { key },
-      update: { value: value as Prisma.InputJsonValue },
-      create: { key, value: value as Prisma.InputJsonValue },
+      update: { value: sanitizedValue as Prisma.InputJsonValue },
+      create: { key, value: sanitizedValue as Prisma.InputJsonValue },
     });
     await this.prisma.auditLog.create({
       data: { actorUserId: adminId, action: 'SETTING_UPDATE', entityType: 'SiteSetting', entityId: key },

@@ -79,7 +79,7 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
   const subTabs: Array<{ id: SettingsSubTab; label: string }> = [
     { id: 'header', label: 'هدر و شماره‌های تماس' },
     { id: 'hero', label: 'بنر اصلی و چیدمان خانه' },
-    { id: 'promos', label: 'تخفیف، همکاری، تلگرام و شناورها' },
+    { id: 'promos', label: 'تخفیف، تلگرام، اینستاگرام و شناورها' },
     { id: 'pages', label: 'صفحات درباره ما و تماس با ما' },
     { id: 'footer', label: 'فوتر سایت و کپی‌رایت' },
   ];
@@ -567,56 +567,24 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
             </div>
           </div>
 
-          {/* Discount & Cooperation Cards */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-black">کارت تخفیف‌های ویژه</h2>
-                <button type="button" onClick={() => saveKey('discountCard', s.discountCard)} className="rounded-full bg-scania-blue px-4 py-1.5 text-xs font-extrabold text-white">ذخیره</button>
-              </div>
-              <div className="space-y-2.5">
-                <label className="inline-flex items-center gap-2 text-xs font-bold">
-                  <input type="checkbox" checked={s.discountCard.enabled !== false} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, enabled: e.target.checked } })} />
-                  نمایش کارت تخفیف در صفحه اصلی
-                </label>
-                <input value={s.discountCard.badgeFa} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, badgeFa: e.target.value } })} placeholder="برچسب تخفیف" className={inputCls} />
-                <input value={s.discountCard.titleFa} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, titleFa: e.target.value } })} placeholder="تیتر تخفیف" className={inputCls} />
-                <textarea rows={2} value={s.discountCard.subtitleFa} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, subtitleFa: e.target.value } })} placeholder="توضیح تخفیف" className={inputCls} />
-                <div className="grid grid-cols-2 gap-2">
-                  <input value={s.discountCard.btnTextFa} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, btnTextFa: e.target.value } })} placeholder="متن دکمه" className={inputCls} />
-                  <input dir="ltr" value={s.discountCard.btnUrl} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, btnUrl: e.target.value } })} placeholder="/category/all?sort=discount" className={`${inputCls} font-mono`} />
-                </div>
-              </div>
-            </div>
-
-            <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-black">کارت همکاری در فروش</h2>
-                <button type="button" onClick={() => saveKey('cooperationCard', s.cooperationCard)} className="rounded-full bg-scania-blue px-4 py-1.5 text-xs font-extrabold text-white">ذخیره</button>
-              </div>
-              <div className="space-y-2.5">
-                <input value={s.cooperationCard.badgeFa} onChange={(e) => setS({ ...s, cooperationCard: { ...s.cooperationCard, badgeFa: e.target.value } })} placeholder="برچسب همکاری" className={inputCls} />
-                <input value={s.cooperationCard.titleFa} onChange={(e) => setS({ ...s, cooperationCard: { ...s.cooperationCard, titleFa: e.target.value } })} placeholder="تیتر همکاری" className={inputCls} />
-                <textarea rows={2} value={s.cooperationCard.subtitleFa} onChange={(e) => setS({ ...s, cooperationCard: { ...s.cooperationCard, subtitleFa: e.target.value } })} placeholder="توضیح همکاری" className={inputCls} />
-                <div className="grid grid-cols-2 gap-2">
-                  <input value={s.cooperationCard.btnTextFa} onChange={(e) => setS({ ...s, cooperationCard: { ...s.cooperationCard, btnTextFa: e.target.value } })} placeholder="متن دکمه" className={inputCls} />
-                  <input dir="ltr" value={s.cooperationCard.btnUrl} onChange={(e) => setS({ ...s, cooperationCard: { ...s.cooperationCard, btnUrl: e.target.value } })} placeholder="/cooperation" className={`${inputCls} font-mono`} />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Cooperation Page Full Content */}
+          {/* Discount Card (Cooperation has its own dedicated standalone module!) */}
           <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-black">محتوای کامل صفحه‌ی همکاری در فروش، قوانین و پنل همکاران</h2>
-              <button type="button" onClick={() => saveKey('cooperationPage', s.cooperationPage)} className="rounded-full bg-scania-blue px-4 py-1.5 text-xs font-extrabold text-white">ذخیره صفحه‌ی همکاری</button>
+              <h2 className="text-sm font-black">کارت تخفیف‌های ویژه در صفحه‌ی اصلی</h2>
+              <button type="button" onClick={() => saveKey('discountCard', s.discountCard)} className="rounded-full bg-scania-blue px-4 py-1.5 text-xs font-extrabold text-white">ذخیره</button>
             </div>
             <div className="space-y-2.5">
-              <input value={s.cooperationPage.titleFa} onChange={(e) => setS({ ...s, cooperationPage: { ...s.cooperationPage, titleFa: e.target.value } })} placeholder="عنوان صفحه‌ی همکاری" className={inputCls} />
-              <textarea rows={2} value={s.cooperationPage.introFa} onChange={(e) => setS({ ...s, cooperationPage: { ...s.cooperationPage, introFa: e.target.value } })} placeholder="متن معرفی همکاری" className={inputCls} />
-              <textarea rows={4} value={s.cooperationPage.rulesFa.join('\n')} onChange={(e) => setS({ ...s, cooperationPage: { ...s.cooperationPage, rulesFa: e.target.value.split('\n').filter(Boolean) } })} placeholder="هر قانون همکاری در یک خط..." className={inputCls} />
-              <textarea rows={2} value={s.cooperationPage.panelWelcomeFa} onChange={(e) => setS({ ...s, cooperationPage: { ...s.cooperationPage, panelWelcomeFa: e.target.value } })} placeholder="متن خوشامدگویی داخل پنل کاربری همکاران" className={inputCls} />
+              <label className="inline-flex items-center gap-2 text-xs font-bold">
+                <input type="checkbox" checked={s.discountCard.enabled !== false} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, enabled: e.target.checked } })} />
+                نمایش کارت تخفیف در صفحه اصلی
+              </label>
+              <input value={s.discountCard.badgeFa} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, badgeFa: e.target.value } })} placeholder="برچسب تخفیف" className={inputCls} />
+              <input value={s.discountCard.titleFa} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, titleFa: e.target.value } })} placeholder="تیتر تخفیف" className={inputCls} />
+              <textarea rows={2} value={s.discountCard.subtitleFa} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, subtitleFa: e.target.value } })} placeholder="توضیح تخفیف" className={inputCls} />
+              <div className="grid grid-cols-2 gap-2">
+                <input value={s.discountCard.btnTextFa} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, btnTextFa: e.target.value } })} placeholder="متن دکمه" className={inputCls} />
+                <input dir="ltr" value={s.discountCard.btnUrl} onChange={(e) => setS({ ...s, discountCard: { ...s.discountCard, btnUrl: e.target.value } })} placeholder="/category/all?sort=discount" className={`${inputCls} font-mono`} />
+              </div>
             </div>
           </div>
         </div>
@@ -766,13 +734,18 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
               <input dir="ltr" value={s.footer.copyrightEn} onChange={(e) => setS({ ...s, footer: { ...s.footer, copyrightEn: e.target.value } })} className={inputCls} />
             </div>
 
-            <div>
-              <label className={labelCls}>نام تیم طراحی (فارسی)</label>
-              <input value={s.footer.developerCreditFa} onChange={(e) => setS({ ...s, footer: { ...s.footer, developerCreditFa: e.target.value } })} className={inputCls} />
-            </div>
-            <div>
-              <label className={labelCls}>Developer Credit (English)</label>
-              <input dir="ltr" value={s.footer.developerCreditEn} onChange={(e) => setS({ ...s, footer: { ...s.footer, developerCreditEn: e.target.value } })} className={inputCls} />
+            <div className="rounded-xl border border-blue-200 bg-scania-ice/60 px-4 py-3 text-xs text-scania-navy sm:col-span-2">
+              <strong className="font-black">کپی‌رایت طراح سایت (قفل‌شده): </strong>
+              طراحی و توسعه‌ی اختصاصی توسط{' '}
+              <a
+                href="https://www.scenestudio.ir"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-extrabold text-scania-blue underline"
+              >
+                سن استدیو (www.scenestudio.ir)
+              </a>{' '}
+              — این بخش قفل شده و غیرقابل تغییر است.
             </div>
           </div>
         </div>

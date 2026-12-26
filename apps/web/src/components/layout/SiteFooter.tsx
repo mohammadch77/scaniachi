@@ -138,7 +138,14 @@ export function SiteFooter() {
             <span>{isEn ? ft.copyrightEn : ft.copyrightFa}</span>
             <span>
               {isEn ? 'Engineered by ' : 'طراحی و توسعه‌ی اختصاصی توسط '}
-              <strong className="text-white">{isEn ? ft.developerCreditEn : ft.developerCreditFa}</strong>
+              <a
+                href="https://www.scenestudio.ir"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-extrabold text-white underline-offset-4 transition hover:text-scania-sky hover:underline"
+              >
+                {isEn ? 'Scene Studio (scenestudio.ir)' : 'سن استدیو (scenestudio.ir)'}
+              </a>
             </span>
           </div>
         </div>

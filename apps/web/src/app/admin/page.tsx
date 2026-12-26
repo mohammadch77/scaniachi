@@ -336,10 +336,20 @@ export default function AdminDashboardPage() {
       ],
     },
     {
-      title: 'کاربران، همکاری و مالی',
+      title: 'ماژول همکاری در فروش',
+      items: [
+        {
+          id: 'cooperation',
+          label: 'مدیریت همکاری در فروش',
+          icon: 'verified',
+          badge: coopApps.filter((a) => a.status === 'PENDING').length,
+        },
+      ],
+    },
+    {
+      title: 'کاربران و امور مالی',
       items: [
         { id: 'users', label: 'مدیریت کاربران و کیف پول', icon: 'user', badge: users.length },
-        { id: 'cooperation', label: 'درخواست‌های همکاری', icon: 'user', badge: coopApps.length },
         { id: 'withdrawals', label: 'برداشت کیف پول', icon: 'wallet', badge: withdrawals.length },
       ],
     },
@@ -774,6 +784,9 @@ export default function AdminDashboardPage() {
           {tab === 'cooperation' && (
             <CooperationManager
               apps={coopApps}
+              users={users}
+              cooperationCard={siteSettings.cooperationCard}
+              cooperationPage={siteSettings.cooperationPage}
               cardCls={cardCls}
               onChanged={loadAll}
               showToast={showToast}
