@@ -8,7 +8,16 @@ import { useStore } from '@/context/store-context';
 import type { CategoryDto } from '@/lib/api/types';
 
 function pickCategoryIcon(key?: string | null): IconName {
-  if (key === 'cpu' || key === 'sliders' || key === 'compass' || key === 'cog' || key === 'wrench' || key === 'truck') {
+  if (
+    key === 'cpu' ||
+    key === 'sliders' ||
+    key === 'compass' ||
+    key === 'cog' ||
+    key === 'wrench' ||
+    key === 'truck' ||
+    key === 'shield' ||
+    key === 'sparkles'
+  ) {
     return key;
   }
   return 'package';
@@ -42,8 +51,8 @@ export function DesktopMegaMenu({
       <div className="absolute left-0 right-0 top-full z-50 border-t border-blue-100 bg-white shadow-float">
         <div className="mx-auto max-w-7xl px-4 py-4">
           <div className="grid grid-cols-12 overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
-            {/* Category Sidebar Rail */}
-            <div className="col-span-4 border-l border-line bg-surface-canvas p-2.5 lg:col-span-3">
+            {/* Category Sidebar Rail (Scrollable cleanly for 16+ categories) */}
+            <div className="col-span-4 max-h-[460px] overflow-y-auto border-l border-line bg-surface-canvas p-2.5 lg:col-span-3">
               <div className="mb-2 px-2.5 text-[10px] font-black uppercase tracking-wide text-ink-muted">
                 {isEn ? 'Scania Part Groups' : 'گروه‌های تخصصی قطعات اسکانیا'}
               </div>

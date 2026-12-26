@@ -12,7 +12,16 @@ import { useStore } from '@/context/store-context';
 import type { CategoryDto } from '@/lib/api/types';
 
 function categoryIcon(key?: string | null): IconName {
-  if (key === 'cpu' || key === 'sliders' || key === 'compass' || key === 'cog' || key === 'wrench' || key === 'truck') {
+  if (
+    key === 'cpu' ||
+    key === 'sliders' ||
+    key === 'compass' ||
+    key === 'cog' ||
+    key === 'wrench' ||
+    key === 'truck' ||
+    key === 'shield' ||
+    key === 'sparkles'
+  ) {
     return key;
   }
   return 'package';
@@ -132,18 +141,18 @@ export function HomeCategoriesAndPromos({ categories }: { categories: CategoryDt
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4">
           {categories.map((cat) => (
             <Link
               key={cat.slug}
               href={`/category/${cat.slug}`}
-              className="group flex flex-col justify-between gap-2.5 rounded-2xl border border-line bg-gradient-to-l from-white to-scania-ice p-3.5 shadow-soft transition hover:-translate-y-0.5 hover:border-scania-blue hover:bg-white hover:shadow-card sm:flex-row sm:items-center sm:gap-4 sm:rounded-panel sm:p-5"
+              className="group flex flex-col justify-between gap-2.5 rounded-2xl border border-line bg-gradient-to-l from-white to-scania-ice p-3.5 shadow-soft transition hover:-translate-y-0.5 hover:border-scania-blue hover:bg-white hover:shadow-card sm:flex-row sm:items-center sm:gap-3 sm:rounded-panel sm:p-4"
             >
               <div className="min-w-0 order-2 sm:order-1">
-                <h3 className="mb-1 text-xs font-black leading-5 text-scania-navy group-hover:text-scania-blue sm:text-base">
+                <h3 className="mb-1 text-xs font-black leading-5 text-scania-navy group-hover:text-scania-blue sm:text-sm">
                   {isEn && cat.nameEn ? cat.nameEn : cat.nameFa}
                 </h3>
-                <p className="mb-2 hidden line-clamp-1 text-xs text-ink-muted sm:mb-3 sm:block">
+                <p className="mb-2 hidden line-clamp-1 text-[11px] text-ink-muted sm:mb-2.5 sm:block">
                   {isEn && cat.descriptionEn ? cat.descriptionEn : cat.descriptionFa}
                 </p>
                 <span className="inline-flex items-center gap-1 rounded-full bg-scania-navy px-2.5 py-0.5 text-[10px] font-bold text-white transition group-hover:bg-scania-blue sm:px-3 sm:py-1 sm:text-[11px]">
@@ -151,8 +160,8 @@ export function HomeCategoriesAndPromos({ categories }: { categories: CategoryDt
                   <AppIcon name="arrowLeft" size={11} className={isEn ? 'rotate-180' : ''} />
                 </span>
               </div>
-              <div className="order-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-scania-blue shadow-soft sm:order-2 sm:h-16 sm:w-16 sm:rounded-2xl">
-                <AppIcon name={categoryIcon(cat.iconKey)} size={22} />
+              <div className="order-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-scania-blue shadow-soft sm:order-2 sm:h-12 sm:w-12 sm:rounded-2xl">
+                <AppIcon name={categoryIcon(cat.iconKey)} size={20} />
               </div>
             </Link>
           ))}

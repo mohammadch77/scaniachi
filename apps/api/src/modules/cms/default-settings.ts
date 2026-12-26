@@ -181,9 +181,9 @@ export const DEFAULT_SITE_SETTINGS = {
   footer: {
     logoUrl: '/images/brand/logo-wordmark.jpg',
     aboutTextFa:
-      'مجموعه‌ی اسکانیاچی، واردکننده و عرضه‌کننده‌ی تخصصی بردهای الکترونیکی، کلیدهای داشبورد، سنسورها و لوازم استوک اصلی اروپایی اسکانیا با تست سلامت و ارسال سریع به سراسر کشور.',
+      'مجموعه‌ی اسکانیاچی، واردکننده و عرضه‌کننده‌ی تخصصی انواع بردهای الکترونیکی و تمامی سنسورجات و لوازم برقی و مکانیکی موتوری، گیربکس، اتاق و شاسی و لوازم استوک اصلی اروپایی اسکانیا با تست سلامت و ارسال سریع به سراسر کشور.',
     aboutTextEn:
-      'ScaniaChi is a specialized importer of genuine European used Scania ECUs, cabin switches, sensors, and drivetrain parts with technical testing and fast dispatch.',
+      'ScaniaChi is a specialized importer and supplier of all types of electronic ECU boards, sensors, electrical and mechanical engine, gearbox, cabin, and chassis parts, plus genuine European used Scania parts with technical testing and fast nationwide dispatch.',
     categoriesColTitleFa: 'دسته‌بندی قطعات',
     categoriesColTitleEn: 'Parts Categories',
     linksColTitleFa: 'خدمات و صفحات سایت',

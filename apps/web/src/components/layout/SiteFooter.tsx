@@ -55,9 +55,9 @@ export function SiteFooter() {
               <h3 className="mb-3 text-sm font-black text-white">
                 {isEn ? ft.categoriesColTitleEn : ft.categoriesColTitleFa}
               </h3>
-              <ul className="space-y-2 text-xs text-blue-200">
+              <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-blue-200">
                 {cats.map((c) => (
-                  <li key={c.slug}>
+                  <li key={c.slug} className="truncate">
                     <Link href={`/category/${c.slug}`} className="hover:text-white">
                       • {isEn && c.nameEn ? c.nameEn : c.nameFa}
                     </Link>
@@ -146,7 +146,7 @@ export function SiteFooter() {
 
       {/* Floating Quick Consultation Dock (Bottom-Left with Official WhatsApp, Instagram & Call Logos) */}
       {fc?.enabled !== false && (
-        <div className="fixed bottom-16 left-3 z-30 flex flex-col gap-2.5 md:bottom-6 md:left-4">
+        <div className="fixed bottom-24 left-3 z-30 flex flex-col gap-2.5 md:bottom-6 md:left-4">
           {fc?.showWhatsapp !== false && (
             <a
               href={`https://wa.me/98${waPhone}`}
