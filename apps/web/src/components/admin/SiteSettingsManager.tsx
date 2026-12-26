@@ -791,7 +791,7 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
                 rel="noopener noreferrer"
                 className="font-extrabold text-scania-blue underline"
               >
-                سن استدیو (www.scenestudio.ir)
+                سن استدیو
               </a>{' '}
               — این بخش قفل شده و غیرقابل تغییر است.
             </div>

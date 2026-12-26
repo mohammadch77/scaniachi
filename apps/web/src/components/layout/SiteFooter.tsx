@@ -144,7 +144,7 @@ export function SiteFooter() {
                 rel="noopener noreferrer"
                 className="font-extrabold text-white underline-offset-4 transition hover:text-scania-sky hover:underline"
               >
-                {isEn ? 'Scene Studio (scenestudio.ir)' : 'سن استدیو (scenestudio.ir)'}
+                {isEn ? 'Scene Studio' : 'سن استدیو'}
               </a>
             </span>
           </div>
