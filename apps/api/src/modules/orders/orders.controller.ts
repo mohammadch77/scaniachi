@@ -1,7 +1,13 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto, ValidateCouponDto } from './orders.dto';
-import { AuthUserPayload, CurrentUser, JwtAuthGuard } from '../../common/guards/auth.guards';
+import {
+  AuthUserPayload,
+  CurrentUser,
+  JwtAuthGuard,
+  OptionalJwtAuthGuard,
+} from '../../common/guards/auth.guards';
 
 @Controller()
 export class OrdersController {
@@ -21,20 +27,23 @@ export class OrdersController {
     return { valid: true, code: coupon.code, discountToman };
   }
 
+  /** Frictionless Checkout — works seamlessly WITHOUT requiring account login/registration */
   @Post('orders/checkout')
-  @UseGuards(JwtAuthGuard)
-  checkout(@CurrentUser() user: AuthUserPayload, @Body() dto: CreateOrderDto) {
+  @UseGuards(OptionalJwtAuthGuard)
+  @Throttle({ default: { limit: 12, ttl: 60000 } })
+  checkout(@CurrentUser() user: AuthUserPayload | undefined, @Body() dto: CreateOrderDto) {
     return this.orders.checkout(user, dto);
   }
 
   @Post('orders/:id/receipt')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(OptionalJwtAuthGuard)
+  @Throttle({ default: { limit: 12, ttl: 60000 } })
   submitReceipt(
-    @CurrentUser() user: AuthUserPayload,
+    @CurrentUser() user: AuthUserPayload | undefined,
     @Param('id') orderId: string,
-    @Body() body: { receiptImageUrl: string; refCode?: string },
+    @Body() body: { receiptImageUrl: string; refCode?: string; receiptToken?: string },
   ) {
-    return this.orders.submitCardToCardReceipt(user.sub, orderId, body);
+    return this.orders.submitCardToCardReceipt(user?.sub, orderId, body);
   }
 
   @Get('orders/my')

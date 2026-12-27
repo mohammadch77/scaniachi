@@ -22,6 +22,10 @@ export interface SiteSettingsMap {
     searchPlaceholderEn: string;
     missingPartBtnFa: string;
     missingPartBtnEn: string;
+    erbilTextFa: string;
+    erbilTextEn: string;
+    erbilPhone: string;
+    showErbilBanner: boolean;
   };
   heroBanner: {
     badgeFa: string;
@@ -170,12 +174,23 @@ export interface SiteSettingsMap {
   cardToCard: {
     enabled: boolean;
     gatewayEnabled: boolean;
+    gatewayProvider: 'ZARINPAL' | 'SAMAN' | 'IDPAY' | 'OTHER';
+    gatewayMerchantId: string;
+    gatewayToken: string;
+    gatewaySandbox: boolean;
     cardNumber: string;
     shabaNumber: string;
     cardHolderName: string;
     bankName: string;
     instructionsFa: string;
     instructionsEn: string;
+  };
+  shippingConfig: {
+    barbaryCostToman: number;
+    collectNoticeFa: string;
+    collectNoticeEn: string;
+    pickupNoticeFa: string;
+    pickupNoticeEn: string;
   };
   fxConfig: {
     enabled: boolean;
@@ -217,6 +232,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
     searchPlaceholderEn: 'Search part name, OEM code (e.g. 1859661) or Scania model...',
     missingPartBtnFa: '+ استعلام قطعه‌ی ناموجود',
     missingPartBtnEn: '+ Missing Part Inquiry',
+    erbilTextFa: 'خرید مستقیم از اربیل ۰۹۱۵۳۴۴۱۴۴۲',
+    erbilTextEn: 'Direct Purchase from Erbil: 09153441442',
+    erbilPhone: '09153441442',
+    showErbilBanner: true,
   },
   heroBanner: {
     badgeFa: 'واردکننده‌ی مستقیم قطعات اصلی و استوک اروپایی اسکانیا',
@@ -403,6 +422,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
   cardToCard: {
     enabled: true,
     gatewayEnabled: false,
+    gatewayProvider: 'ZARINPAL',
+    gatewayMerchantId: '',
+    gatewayToken: '',
+    gatewaySandbox: true,
     cardNumber: '6037-9975-0000-0000',
     shabaNumber: '',
     cardHolderName: 'جوادزاده (اسکانیاچی)',
@@ -411,6 +434,15 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
       'لطفاً مبلغ دقیق سفارش را به شماره‌کارت زیر واریز نموده و تصویر فیش/رسید پرداخت را بارگذاری کنید تا پس از تأیید مدیریت، ارسال قطعه انجام شود.',
     instructionsEn:
       'Please transfer the exact order amount to the card below and upload your transfer receipt image for admin confirmation.',
+  },
+  shippingConfig: {
+    barbaryCostToman: 600000,
+    collectNoticeFa:
+      'پرداخت هزینه‌ی ارسال از طریق تیپاکس یا پست پیشتاز (پس‌کرایه) در زمان تحویل مرسوله بر عهده‌ی دریافت‌کننده می‌باشد و در این فاکتور محاسبه نمی‌شود.',
+    collectNoticeEn:
+      'Shipping fee for Tipax or Express Post is freight-collect (paid directly by recipient upon delivery).',
+    pickupNoticeFa: 'تحویل حضوری رایگان از دفتر اسکانیاچی: شهرک صنعتی طرق، خیابان پیشه، نبش پیشه ۴',
+    pickupNoticeEn: 'Free in-store pickup: Torogh Industrial Town, Pisheh St., Corner of Pisheh 4',
   },
   fxConfig: {
     enabled: true,
@@ -424,7 +456,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
     enabled: true,
     botToken: '',
     botUsername: '@scaniachi_bot',
-    adminChatIds: '',
+    adminChatIds: '6359419211',
     notifyOnOrder: true,
     notifyOnReceipt: true,
     notifyOnMissingPart: true,

@@ -83,9 +83,8 @@ export class UploadsController {
     };
   }
 
-  /** Customer Card-to-Card Receipt Upload (Authenticated Customers) */
+  /** Customer Card-to-Card Receipt Upload (Supports Guest Checkout + Logged-in Customers) */
   @Post('receipt')
-  @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseInterceptors(createImageOnlyInterceptor('receipt'))
   uploadReceipt(@UploadedFile() file?: Express.Multer.File) {

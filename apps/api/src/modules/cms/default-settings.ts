@@ -12,6 +12,10 @@ export const DEFAULT_SITE_SETTINGS = {
     searchPlaceholderEn: 'Search part name, OEM code (e.g. 1859661) or Scania model...',
     missingPartBtnFa: '+ استعلام قطعه‌ی ناموجود',
     missingPartBtnEn: '+ Missing Part Inquiry',
+    erbilTextFa: 'خرید مستقیم از اربیل ۰۹۱۵۳۴۴۱۴۴۲',
+    erbilTextEn: 'Direct Purchase from Erbil: 09153441442',
+    erbilPhone: '09153441442',
+    showErbilBanner: true,
   },
   heroBanner: {
     badgeFa: 'واردکننده‌ی مستقیم قطعات اصلی و استوک اروپایی اسکانیا',
@@ -198,6 +202,10 @@ export const DEFAULT_SITE_SETTINGS = {
   cardToCard: {
     enabled: true,
     gatewayEnabled: false,
+    gatewayProvider: 'ZARINPAL' as 'ZARINPAL' | 'SAMAN' | 'IDPAY' | 'OTHER',
+    gatewayMerchantId: '',
+    gatewayToken: '',
+    gatewaySandbox: true,
     cardNumber: '6037-9975-0000-0000',
     shabaNumber: '',
     cardHolderName: 'جوادزاده (اسکانیاچی)',
@@ -206,6 +214,15 @@ export const DEFAULT_SITE_SETTINGS = {
       'لطفاً مبلغ دقیق سفارش را به شماره‌کارت زیر واریز نموده و تصویر فیش/رسید پرداخت را بارگذاری کنید تا پس از تأیید مدیریت، ارسال قطعه انجام شود.',
     instructionsEn:
       'Please transfer the exact order amount to the card below and upload your transfer receipt image for admin confirmation.',
+  },
+  shippingConfig: {
+    barbaryCostToman: 600000,
+    collectNoticeFa:
+      'پرداخت هزینه‌ی ارسال از طریق تیپاکس یا پست پیشتاز (پس‌کرایه) در زمان تحویل مرسوله بر عهده‌ی دریافت‌کننده می‌باشد و در این فاکتور محاسبه نمی‌شود.',
+    collectNoticeEn:
+      'Shipping fee for Tipax or Express Post is freight-collect (paid directly by recipient upon delivery).',
+    pickupNoticeFa: 'تحویل حضوری رایگان از دفتر اسکانیاچی: شهرک صنعتی طرق، خیابان پیشه، نبش پیشه ۴',
+    pickupNoticeEn: 'Free in-store pickup: Torogh Industrial Town, Pisheh St., Corner of Pisheh 4',
   },
   fxConfig: {
     enabled: true,
@@ -219,7 +236,7 @@ export const DEFAULT_SITE_SETTINGS = {
     enabled: true,
     botToken: '',
     botUsername: '@scaniachi_bot',
-    adminChatIds: '',
+    adminChatIds: '6359419211',
     notifyOnOrder: true,
     notifyOnReceipt: true,
     notifyOnMissingPart: true,
@@ -236,6 +253,11 @@ export const DEFAULT_SITE_SETTINGS = {
 export function sanitizePublicSettings(settings: SiteSettingsMap): SiteSettingsMap {
   return {
     ...settings,
+    cardToCard: {
+      ...settings.cardToCard,
+      gatewayMerchantId: '',
+      gatewayToken: '',
+    },
     telegramBot: {
       ...settings.telegramBot,
       botToken: '',

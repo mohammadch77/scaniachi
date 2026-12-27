@@ -315,12 +315,13 @@ export function SiteHeader() {
               </Link>
             </div>
 
-            <Link
-              href="/request-part"
-              className="shrink-0 rounded-full border border-blue-200 bg-scania-ice px-3 py-1 text-[11px] font-extrabold text-scania-blue transition hover:bg-scania-blue hover:text-white"
+            <a
+              href={`tel:${hdr.erbilPhone || '09153441442'}`}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-red-200 bg-scania-redSoft px-3.5 py-1 text-[11px] font-black text-scania-red transition hover:bg-scania-red hover:text-white"
             >
-              {isEn ? hdr.missingPartBtnEn : hdr.missingPartBtnFa}
-            </Link>
+              <AppIcon name="phone" size={12} />
+              <span>{isEn ? hdr.erbilTextEn || 'Direct Purchase from Erbil: 09153441442' : hdr.erbilTextFa || 'خرید مستقیم از اربیل ۰۹۱۵۳۴۴۱۴۴۲'}</span>
+            </a>
           </div>
 
           <DesktopMegaMenu categories={cats} open={megaOpen} onClose={() => setMegaOpen(false)} />

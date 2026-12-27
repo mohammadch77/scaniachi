@@ -10,6 +10,7 @@ export interface AdminUserRow {
   nationalCode?: string | null;
   fullName: string;
   role: string;
+  staffLevel?: 'SUPER_ADMIN' | 'OPERATIONS_ADMIN' | 'WRITER' | null;
   isPartnerApproved: boolean;
   partnerCompanyName?: string | null;
   partnerCreditLimit: number;
@@ -125,7 +126,21 @@ export function AdminUsersManager({
   const [walletReason, setWalletReason] = useState('');
   const [adjustingWallet, setAdjustingWallet] = useState(false);
 
-  const filtered = users.filter((u) => {
+  // Add new customer/partner form
+  const [showCreate, setShowCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newUser, setNewUser] = useState({
+    fullName: '',
+    phone: '',
+    role: 'CUSTOMER' as 'CUSTOMER' | 'PARTNER',
+    partnerCompanyName: '',
+    password: '',
+  });
+
+  // Only regular customers & partners here (Admins/Writers live in their own separate module!)
+  const regularUsers = users.filter((u) => u.role !== 'ADMIN' && u.role !== 'STAFF');
+
+  const filtered = regularUsers.filter((u) => {
     if (!q.trim()) return true;
     const term = q.trim().toLowerCase();
     return (
@@ -135,6 +150,36 @@ export function AdminUsersManager({
       (u.partnerCompanyName || '').toLowerCase().includes(term)
     );
   });
+
+  async function handleCreateUser(e: React.FormEvent) {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          fullName: newUser.fullName,
+          phone: newUser.phone,
+          role: newUser.role,
+          partnerCompanyName: newUser.partnerCompanyName || undefined,
+          password: newUser.password || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.message || 'خطا در ایجاد کاربر جدید');
+        return;
+      }
+      showToast(`کاربر «${data.fullName}» با موفقیت اضافه شد.`);
+      setNewUser({ fullName: '', phone: '', role: 'CUSTOMER', partnerCompanyName: '', password: '' });
+      setShowCreate(false);
+      onChanged();
+    } finally {
+      setCreating(false);
+    }
+  }
 
   async function openUserDetail(userId: string) {
     setSelectedId(userId);
@@ -250,18 +295,79 @@ export function AdminUsersManager({
     <div className="space-y-4">
       <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-soft ${cardCls}`}>
         <div>
-          <h2 className="text-sm font-black">مدیریت کامل کاربران، سفارش‌ها و کیف پول ({users.length})</h2>
+          <h2 className="text-sm font-black">مدیریت مشتریان، همکاران و کیف پول ({regularUsers.length})</h2>
           <p className="text-[11px] text-ink-muted">
-            دسترسی کامل به اطلاعات شخصی، تاریخچه‌ی سفارش‌ها و شارژ/کسر موجودی کیف پول هر کاربر
+            مشتریان و همکاران فروش — بخش مدیران و نویسندگان به‌صورت جداگانه در منوی «مدیران و سطوح دسترسی» مدیریت می‌شود.
           </p>
         </div>
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="جستجو با نام، موبایل یا ایمیل..."
-          className="w-64 rounded-xl border border-line bg-white px-3 py-1.5 text-xs text-ink"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="جستجو با نام، موبایل یا ایمیل..."
+            className="w-56 rounded-xl border border-line bg-white px-3 py-1.5 text-xs text-ink"
+          />
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="rounded-full bg-scania-blue px-4 py-1.5 text-xs font-extrabold text-white shadow-soft hover:bg-scania-blueHover"
+          >
+            {showCreate ? 'بستن فرم' : '+ افزودن کاربر جدید'}
+          </button>
+        </div>
       </div>
+
+      {showCreate && (
+        <form onSubmit={handleCreateUser} className={`rounded-2xl border p-4 shadow-soft space-y-3 ${cardCls}`}>
+          <strong className="block text-xs font-black text-scania-navy">ثبت مشتری یا همکار جدید در سیستم</strong>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <input
+              required
+              value={newUser.fullName}
+              onChange={(e) => setNewUser({ ...newUser, fullName: e.target.value })}
+              placeholder="نام و نام خانوادگی *"
+              className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+            />
+            <input
+              required
+              dir="ltr"
+              value={newUser.phone}
+              onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })}
+              placeholder="0915XXXXXXX *"
+              className="rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs text-ink"
+            />
+            <select
+              value={newUser.role}
+              onChange={(e) => setNewUser({ ...newUser, role: e.target.value as 'CUSTOMER' | 'PARTNER' })}
+              className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+            >
+              <option value="CUSTOMER">مشتری عادی</option>
+              <option value="PARTNER">همکار / تعمیرگاه</option>
+            </select>
+            <input
+              value={newUser.partnerCompanyName}
+              onChange={(e) => setNewUser({ ...newUser, partnerCompanyName: e.target.value })}
+              placeholder="نام تعمیرگاه (اختیاری)"
+              className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+            />
+            <input
+              dir="ltr"
+              type="password"
+              value={newUser.password}
+              onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+              placeholder="رمز عبور (اختیاری)"
+              className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={creating}
+            className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"
+          >
+            {creating ? 'در حال ثبت...' : 'ایجاد حساب کاربری'}
+          </button>
+        </form>
+      )}
 
       <div className={`overflow-x-auto rounded-2xl border p-4 shadow-soft ${cardCls}`}>
         <table className="w-full text-right text-xs">
@@ -569,6 +675,281 @@ export function AdminUsersManager({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+export function AdminStaffManager({
+  users,
+  currentAdminId,
+  cardCls,
+  onChanged,
+  showToast,
+}: {
+  users: AdminUserRow[];
+  currentAdminId?: string;
+  cardCls: string;
+  onChanged: () => void;
+  showToast: (msg: string) => void;
+}) {
+  const [form, setForm] = useState({
+    fullName: '',
+    phone: '',
+    password: '',
+    accessPreset: 'WRITER' as 'SUPER_ADMIN' | 'OPERATIONS_ADMIN' | 'WRITER',
+  });
+  const [creating, setCreating] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, { preset: 'SUPER_ADMIN' | 'OPERATIONS_ADMIN' | 'WRITER'; password: string }>>({});
+
+  const staffUsers = users.filter((u) => u.role === 'ADMIN' || u.role === 'STAFF');
+
+  function getPreset(u: AdminUserRow): 'SUPER_ADMIN' | 'OPERATIONS_ADMIN' | 'WRITER' {
+    if (u.role === 'ADMIN' || u.staffLevel === 'SUPER_ADMIN') return 'SUPER_ADMIN';
+    if (u.staffLevel === 'WRITER') return 'WRITER';
+    return 'OPERATIONS_ADMIN';
+  }
+
+  async function handleCreateStaff(e: React.FormEvent) {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const role = form.accessPreset === 'SUPER_ADMIN' ? 'ADMIN' : 'STAFF';
+      const staffLevel = form.accessPreset === 'SUPER_ADMIN' ? null : form.accessPreset;
+      const res = await fetch(`${API_BASE}/admin/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          fullName: form.fullName,
+          phone: form.phone,
+          password: form.password,
+          role,
+          staffLevel,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.message || 'خطا در ایجاد مدیر/نویسنده');
+        return;
+      }
+      showToast(`حساب «${data.fullName}» با سطح دسترسی انتخابی ایجاد شد.`);
+      setForm({ fullName: '', phone: '', password: '', accessPreset: 'WRITER' });
+      onChanged();
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleUpdateStaff(u: AdminUserRow) {
+    const d = drafts[u.id] || { preset: getPreset(u), password: '' };
+    setBusyId(u.id);
+    try {
+      const role = d.preset === 'SUPER_ADMIN' ? 'ADMIN' : 'STAFF';
+      const staffLevel = d.preset === 'SUPER_ADMIN' ? null : d.preset;
+      const res = await fetch(`${API_BASE}/admin/users/${u.id}/staff-level`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          role,
+          staffLevel,
+          password: d.password.trim() || undefined,
+        }),
+      });
+      if (res.ok) {
+        showToast(`سطح دسترسی «${u.fullName}» با موفقیت ذخیره شد.`);
+        setDrafts((prev) => ({ ...prev, [u.id]: { ...d, password: '' } }));
+        onChanged();
+      } else {
+        showToast('خطا در تغییر سطح دسترسی');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDemoteToCustomer(u: AdminUserRow) {
+    setBusyId(u.id);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users/${u.id}/staff-level`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ role: 'CUSTOMER', staffLevel: null }),
+      });
+      if (res.ok) {
+        showToast(`دسترسی مدیریتی «${u.fullName}» لغو و به مشتری عادی تبدیل شد.`);
+        onChanged();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const inputCls = 'w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink outline-none focus:border-scania-blue';
+
+  return (
+    <div className="space-y-5">
+      {/* Create New Admin / Operations Admin / Blog Writer */}
+      <form onSubmit={handleCreateStaff} className={`rounded-hero border p-5 shadow-soft space-y-4 ${cardCls}`}>
+        <div>
+          <h2 className="text-sm font-black">تعریف مدیر، ادمین عملیاتی یا نویسنده وبلاگ جدید</h2>
+          <p className="mt-0.5 text-[11px] text-ink-muted">
+            دسترسی هر شخص را دقیق مشخص کنید: «نویسنده وبلاگ» فقط به بخش مقالات دسترسی دارد؛ «ادمین عملیاتی» به کل پنل به‌جز گزارش ممیزی (AuditLog) و مدیریت مدیران دسترسی دارد.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">نام و نام خانوادگی *</label>
+            <input
+              required
+              value={form.fullName}
+              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              placeholder="مثلاً: سارا محمدی (نویسنده)"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">شماره موبایل ورود *</label>
+            <input
+              required
+              dir="ltr"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="0915XXXXXXX"
+              className={`${inputCls} font-mono`}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">رمز عبور ورود (حداقل ۶ کاراکتر) *</label>
+            <input
+              required
+              minLength={6}
+              dir="ltr"
+              type="password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder="حداقل ۶ کاراکتر"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">سطح دسترسی *</label>
+            <select
+              value={form.accessPreset}
+              onChange={(e) =>
+                setForm({ ...form, accessPreset: e.target.value as 'SUPER_ADMIN' | 'OPERATIONS_ADMIN' | 'WRITER' })
+              }
+              className={inputCls}
+            >
+              <option value="WRITER">✍️ نویسنده وبلاگ (فقط مقالات و وبلاگ)</option>
+              <option value="OPERATIONS_ADMIN">🛡️ ادمین عملیاتی (کل پنل به‌جز ممیزی و مدیران)</option>
+              <option value="SUPER_ADMIN">👑 مدیر ارشد (دسترسی کامل + ممیزی امنیتی)</option>
+            </select>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={creating}
+          className="rounded-full bg-scania-blue px-6 py-2.5 text-xs font-extrabold text-white shadow-soft hover:bg-scania-blueHover"
+        >
+          {creating ? 'در حال ایجاد حساب...' : '+ ایجاد مدیر / نویسنده جدید'}
+        </button>
+      </form>
+
+      {/* Active Admins & Writers Directory */}
+      <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
+        <h3 className="mb-4 text-sm font-black">فهرست مدیران و نویسندگان فعال ({staffUsers.length})</h3>
+        <div className="divide-y divide-line text-xs">
+          {staffUsers.map((u) => {
+            const preset = getPreset(u);
+            const draft = drafts[u.id] || { preset, password: '' };
+            const isSelf = currentAdminId === u.id;
+
+            return (
+              <div key={u.id} className="flex flex-col justify-between gap-3 py-4 lg:flex-row lg:items-center">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="text-sm">{u.fullName}</strong>
+                    {isSelf && (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                        شما (مدیر فعلی)
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        preset === 'SUPER_ADMIN'
+                          ? 'bg-scania-navy text-white'
+                          : preset === 'OPERATIONS_ADMIN'
+                            ? 'bg-blue-100 text-scania-blue'
+                            : 'bg-purple-100 text-purple-800'
+                      }`}
+                    >
+                      {preset === 'SUPER_ADMIN'
+                        ? '👑 مدیر ارشد (کامل + AuditLog)'
+                        : preset === 'OPERATIONS_ADMIN'
+                          ? '🛡️ ادمین عملیاتی (بدون ممیزی)'
+                          : '✍️ نویسنده وبلاگ (فقط وبلاگ)'}
+                    </span>
+                  </div>
+                  <div dir="ltr" className="font-mono text-[11px] text-ink-muted">
+                    {u.phone}
+                  </div>
+                </div>
+
+                {!isSelf && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={draft.preset}
+                      onChange={(e) =>
+                        setDrafts({
+                          ...drafts,
+                          [u.id]: {
+                            ...draft,
+                            preset: e.target.value as 'SUPER_ADMIN' | 'OPERATIONS_ADMIN' | 'WRITER',
+                          },
+                        })
+                      }
+                      className="rounded-xl border border-line bg-white px-2.5 py-1.5 text-xs font-bold text-ink"
+                    >
+                      <option value="WRITER">نویسنده وبلاگ</option>
+                      <option value="OPERATIONS_ADMIN">ادمین عملیاتی (بدون لاگ)</option>
+                      <option value="SUPER_ADMIN">مدیر ارشد</option>
+                    </select>
+                    <input
+                      dir="ltr"
+                      type="password"
+                      value={draft.password}
+                      onChange={(e) => setDrafts({ ...drafts, [u.id]: { ...draft, password: e.target.value } })}
+                      placeholder="رمز جدید (اختیاری)"
+                      className="w-36 rounded-xl border border-line bg-white px-2.5 py-1.5 text-xs text-ink"
+                    />
+                    <button
+                      type="button"
+                      disabled={busyId === u.id}
+                      onClick={() => handleUpdateStaff(u)}
+                      className="rounded-xl bg-scania-blue px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-scania-blueHover"
+                    >
+                      ذخیره
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === u.id}
+                      onClick={() => handleDemoteToCustomer(u)}
+                      className="rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-scania-red hover:bg-scania-red hover:text-white"
+                    >
+                      لغو دسترسی
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

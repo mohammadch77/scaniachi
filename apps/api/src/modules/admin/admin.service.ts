@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import {
   BannerSlot,
   DiscountType,
@@ -10,7 +11,7 @@ import {
   Prisma,
   UserRole,
 } from '@prisma/client';
-import { toFinglishSlug } from '@scaniachi/shared';
+import { normalizeIranPhone, toFinglishSlug } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { SmsService } from '../sms/sms.service';
@@ -307,38 +308,182 @@ export class AdminService {
     return updated;
   }
 
-  async listUsers() {
-    const users = await this.prisma.user.findMany({
-      where: { deletedAt: null },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-      select: {
-        id: true,
-        phone: true,
-        email: true,
-        fullName: true,
-        role: true,
-        isPartnerApproved: true,
-        partnerCompanyName: true,
-        partnerCreditLimit: true,
-        loyaltyPoints: true,
-        isBlocked: true,
-        telegramChatId: true,
-        lastLoginAt: true,
-        createdAt: true,
-        walletTransactions: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: { balanceAfterToman: true },
-        },
-        _count: { select: { orders: true } },
-      },
+  private async getStaffRolesMap(): Promise<Record<string, 'OPERATIONS_ADMIN' | 'WRITER'>> {
+    const row = await this.prisma.siteSetting.findUnique({ where: { key: 'staffRolesMap' } });
+    if (row?.value && typeof row.value === 'object' && !Array.isArray(row.value)) {
+      return row.value as Record<string, 'OPERATIONS_ADMIN' | 'WRITER'>;
+    }
+    return {};
+  }
+
+  private async setStaffRoleEntry(userId: string, level: 'OPERATIONS_ADMIN' | 'WRITER' | null) {
+    const current = await this.getStaffRolesMap();
+    const next = { ...current };
+    if (level) {
+      next[userId] = level;
+    } else {
+      delete next[userId];
+    }
+    await this.prisma.siteSetting.upsert({
+      where: { key: 'staffRolesMap' },
+      update: { value: next as unknown as Prisma.InputJsonValue },
+      create: { key: 'staffRolesMap', value: next as unknown as Prisma.InputJsonValue },
     });
+  }
+
+  async getAdminProfile(userId: string) {
+    const [user, staffMap] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, fullName: true, phone: true, role: true },
+      }),
+      this.getStaffRolesMap(),
+    ]);
+    if (!user) throw new NotFoundException('کاربر یافت نشد.');
+    const staffLevel =
+      user.role === UserRole.ADMIN
+        ? 'SUPER_ADMIN'
+        : user.role === UserRole.STAFF
+          ? staffMap[user.id] || 'OPERATIONS_ADMIN'
+          : null;
+    return { ...user, staffLevel };
+  }
+
+  async listUsers() {
+    const [users, staffMap] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { deletedAt: null },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+        select: {
+          id: true,
+          phone: true,
+          email: true,
+          fullName: true,
+          role: true,
+          isPartnerApproved: true,
+          partnerCompanyName: true,
+          partnerCreditLimit: true,
+          loyaltyPoints: true,
+          isBlocked: true,
+          telegramChatId: true,
+          lastLoginAt: true,
+          createdAt: true,
+          walletTransactions: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { balanceAfterToman: true },
+          },
+          _count: { select: { orders: true } },
+        },
+      }),
+      this.getStaffRolesMap(),
+    ]);
 
     return users.map(({ walletTransactions, ...u }) => ({
       ...u,
+      staffLevel:
+        u.role === UserRole.ADMIN
+          ? 'SUPER_ADMIN'
+          : u.role === UserRole.STAFF
+            ? staffMap[u.id] || 'OPERATIONS_ADMIN'
+            : null,
       walletBalanceToman: walletTransactions[0]?.balanceAfterToman ?? BigInt(0),
     }));
+  }
+
+  async createUserByAdmin(
+    adminId: string,
+    body: {
+      fullName: string;
+      phone: string;
+      password?: string;
+      email?: string;
+      role?: UserRole;
+      staffLevel?: 'OPERATIONS_ADMIN' | 'WRITER' | null;
+      partnerCompanyName?: string;
+    },
+  ) {
+    const phone = normalizeIranPhone(body.phone || '');
+    if (!/^09\d{9}$/.test(phone)) {
+      throw new BadRequestException('شماره موبایل معتبر ۱۱ رقمی (با 09) وارد کنید.');
+    }
+    const existing = await this.prisma.user.findUnique({ where: { phone } });
+    if (existing) {
+      throw new BadRequestException('کاربری با این شماره موبایل از قبل ثبت شده است.');
+    }
+    const role = body.role ?? UserRole.CUSTOMER;
+    const isAdminOrStaff = role === UserRole.ADMIN || role === UserRole.STAFF;
+    if (isAdminOrStaff && (!body.password || body.password.trim().length < 6)) {
+      throw new BadRequestException('برای ایجاد ادمین یا نویسنده، رمز عبور حداقل ۶ کاراکتر الزامی است.');
+    }
+    const passwordHash = body.password?.trim() ? await bcrypt.hash(body.password.trim(), 12) : null;
+
+    const created = await this.prisma.user.create({
+      data: {
+        phone,
+        fullName: body.fullName.trim(),
+        email: body.email?.trim() || null,
+        passwordHash,
+        role,
+        isPartnerApproved: role === UserRole.PARTNER,
+        partnerCompanyName: body.partnerCompanyName?.trim() || null,
+      },
+    });
+
+    if (role === UserRole.STAFF) {
+      await this.setStaffRoleEntry(created.id, body.staffLevel || 'OPERATIONS_ADMIN');
+    }
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorUserId: adminId,
+        action: 'USER_ADMIN_CREATE',
+        entityType: 'User',
+        entityId: created.id,
+        afterJson: { phone: created.phone, fullName: created.fullName, role: created.role, staffLevel: body.staffLevel || null },
+      },
+    });
+
+    return {
+      id: created.id,
+      phone: created.phone,
+      fullName: created.fullName,
+      role: created.role,
+      staffLevel: role === UserRole.ADMIN ? 'SUPER_ADMIN' : role === UserRole.STAFF ? body.staffLevel || 'OPERATIONS_ADMIN' : null,
+    };
+  }
+
+  async updateStaffRole(
+    adminId: string,
+    userId: string,
+    body: { role: UserRole; staffLevel?: 'OPERATIONS_ADMIN' | 'WRITER' | null; password?: string },
+  ) {
+    const passwordHash = body.password?.trim() ? await bcrypt.hash(body.password.trim(), 12) : undefined;
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        role: body.role,
+        ...(passwordHash ? { passwordHash } : {}),
+      },
+    });
+
+    if (body.role === UserRole.STAFF) {
+      await this.setStaffRoleEntry(userId, body.staffLevel || 'OPERATIONS_ADMIN');
+    } else {
+      await this.setStaffRoleEntry(userId, null);
+    }
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorUserId: adminId,
+        action: 'STAFF_ROLE_UPDATE',
+        entityType: 'User',
+        entityId: userId,
+        afterJson: { role: body.role, staffLevel: body.staffLevel || null },
+      },
+    });
+    return updated;
   }
 
   async getUserDetail(userId: string) {

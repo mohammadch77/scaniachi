@@ -127,6 +127,7 @@ export function AdminOrdersManager({
           />
           <a
             href={`${API_BASE}/admin/orders/export/csv`}
+            download="scaniachi-sales-report.csv"
             className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700"
           >
             خروجی Excel

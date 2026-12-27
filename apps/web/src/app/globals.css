@@ -47,3 +47,43 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================================================================
+ * Admin Dashboard Dark Mode High-Contrast Override (Fixes navy headings on dark)
+ * ============================================================================ */
+.admin-dark .text-scania-navy {
+  color: #f1f5f9 !important;
+}
+.admin-dark .text-ink {
+  color: #f8fafc !important;
+}
+.admin-dark .text-ink-soft {
+  color: #cbd5e1 !important;
+}
+.admin-dark .text-ink-muted {
+  color: #94a3b8 !important;
+}
+.admin-dark .border-line,
+.admin-dark .border-blue-200,
+.admin-dark .border-blue-200\/70 {
+  border-color: #334155 !important;
+}
+.admin-dark .bg-surface-canvas {
+  background-color: #0f172a !important;
+}
+.admin-dark .bg-scania-ice,
+.admin-dark .bg-scania-ice\/60,
+.admin-dark .bg-scania-ice\/50 {
+  background-color: #1e293b !important;
+}
+.admin-dark input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.admin-dark textarea,
+.admin-dark select {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+.admin-dark input::placeholder,
+.admin-dark textarea::placeholder {
+  color: #64748b !important;
+}

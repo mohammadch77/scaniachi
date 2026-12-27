@@ -247,6 +247,42 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
                 <label className={labelCls}>Missing Part CTA Button (English)</label>
                 <input dir="ltr" value={s.header.missingPartBtnEn} onChange={(e) => setS({ ...s, header: { ...s.header, missingPartBtnEn: e.target.value } })} className={inputCls} />
               </div>
+
+              <div className="sm:col-span-2 mt-2 rounded-xl border border-red-200 bg-red-50/60 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-xs font-black text-scania-red">کادر قرمز «خرید مستقیم از اربیل» (هدر و صفحه محصولات)</strong>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink">
+                    <input
+                      type="checkbox"
+                      checked={s.header.showErbilBanner !== false}
+                      onChange={(e) => setS({ ...s, header: { ...s.header, showErbilBanner: e.target.checked } })}
+                    />
+                    نمایش کادر خرید مستقیم از اربیل
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <input
+                    value={s.header.erbilTextFa || ''}
+                    onChange={(e) => setS({ ...s, header: { ...s.header, erbilTextFa: e.target.value } })}
+                    placeholder="خرید مستقیم از اربیل ۰۹۱۵۳۴۴۱۴۴۲"
+                    className={inputCls}
+                  />
+                  <input
+                    dir="ltr"
+                    value={s.header.erbilTextEn || ''}
+                    onChange={(e) => setS({ ...s, header: { ...s.header, erbilTextEn: e.target.value } })}
+                    placeholder="Direct Erbil Purchase 09153441442"
+                    className={inputCls}
+                  />
+                  <input
+                    dir="ltr"
+                    value={s.header.erbilPhone || ''}
+                    onChange={(e) => setS({ ...s, header: { ...s.header, erbilPhone: e.target.value } })}
+                    placeholder="09153441442"
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 

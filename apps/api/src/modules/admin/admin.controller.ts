@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { BannerSlot, DiscountType, MediaType, OrderStatus, PartnerAppStatus, UserRole } from '@prisma/client';
 import { AdminService } from './admin.service';
 import {
@@ -23,6 +24,11 @@ import {
 @Roles(UserRole.ADMIN, UserRole.STAFF)
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
+
+  @Get('me')
+  me(@CurrentUser() user: AuthUserPayload) {
+    return this.admin.getAdminProfile(user.sub);
+  }
 
   @Get('dashboard')
   dashboard() {
@@ -160,16 +166,45 @@ export class AdminController {
   }
 
   @Get('orders/export/csv')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
-  @Header('Content-Disposition', 'attachment; filename="scaniachi-sales-report.csv"')
-  exportOrdersCsv() {
-    return this.admin.exportOrdersCsv();
+  async exportOrdersCsv(@Res() res: Response) {
+    const csv = await this.admin.exportOrdersCsv();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="scaniachi-sales-report.csv"');
+    res.send(csv);
   }
 
   @Get('users')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
   users() {
     return this.admin.listUsers();
+  }
+
+  @Post('users')
+  @Roles(UserRole.ADMIN)
+  createUser(
+    @CurrentUser() admin: AuthUserPayload,
+    @Body()
+    body: {
+      fullName: string;
+      phone: string;
+      password?: string;
+      email?: string;
+      role?: UserRole;
+      staffLevel?: 'OPERATIONS_ADMIN' | 'WRITER' | null;
+      partnerCompanyName?: string;
+    },
+  ) {
+    return this.admin.createUserByAdmin(admin.sub, body);
+  }
+
+  @Patch('users/:id/staff-level')
+  @Roles(UserRole.ADMIN)
+  updateStaffLevel(
+    @CurrentUser() admin: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() body: { role: UserRole; staffLevel?: 'OPERATIONS_ADMIN' | 'WRITER' | null; password?: string },
+  ) {
+    return this.admin.updateStaffRole(admin.sub, id, body);
   }
 
   @Get('users/:id')

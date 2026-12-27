@@ -26,6 +26,7 @@ import {
 } from '@/components/admin/AdminOrdersMissingSection';
 import {
   AdminAuditLogsViewer,
+  AdminStaffManager,
   AdminUsersManager,
   AdminWithdrawalsManager,
   type AdminAuditLogRow,
@@ -52,8 +53,17 @@ type AdminTab =
   | 'telegram'
   | 'cooperation'
   | 'users'
+  | 'admins'
   | 'withdrawals'
   | 'audit';
+
+interface CurrentAdminProfile {
+  id: string;
+  fullName: string;
+  phone: string;
+  role: string;
+  staffLevel: 'SUPER_ADMIN' | 'OPERATIONS_ADMIN' | 'WRITER' | null;
+}
 
 export default function AdminDashboardPage() {
   const { fx, showToast } = useStore();
@@ -61,6 +71,7 @@ export default function AdminDashboardPage() {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [authed, setAuthed] = useState<boolean | null>(null);
+  const [currentAdmin, setCurrentAdmin] = useState<CurrentAdminProfile | null>(null);
   const [loginForm, setLoginForm] = useState({ phone: '09153441442', password: '' });
 
   const [dashboard, setDashboard] = useState<AdminDashboardSummary | null>(null);
@@ -89,7 +100,8 @@ export default function AdminDashboardPage() {
 
   async function loadAll() {
     try {
-      const [dRes, bootRes] = await Promise.all([
+      const [meRes, dRes, bootRes] = await Promise.all([
+        fetch(`${API_BASE}/admin/me`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/dashboard`, { credentials: 'include' }),
         fetch(`${API_BASE}/catalog/bootstrap`),
       ]);
@@ -104,6 +116,15 @@ export default function AdminDashboardPage() {
       }
       setAuthed(true);
       setDashboard(await dRes.json());
+      if (meRes.ok) {
+        const me = (await meRes.json()) as CurrentAdminProfile;
+        setCurrentAdmin(me);
+        if (me.staffLevel === 'WRITER') {
+          setTab((curr) => (curr === 'blog' || curr === 'overview' ? curr : 'blog'));
+        } else if (me.staffLevel === 'OPERATIONS_ADMIN') {
+          setTab((curr) => (curr === 'audit' || curr === 'admins' ? 'overview' : curr));
+        }
+      }
 
       const [pRes, cRes, oRes, uRes, mRes, wRes, sRes, bcRes, bpRes, coRes, alRes, flRes] = await Promise.all([
         fetch(`${API_BASE}/admin/products`, { credentials: 'include' }),
@@ -305,8 +326,13 @@ export default function AdminDashboardPage() {
   const cardCls = dark ? 'border-slate-800 bg-slate-900 text-slate-100' : 'border-line bg-white text-ink';
 
   const pendingReceiptsCount = orders.filter((o) => o.status === 'AWAITING_RECEIPT_REVIEW').length;
+  const regularUsersCount = users.filter((u) => u.role !== 'ADMIN' && u.role !== 'STAFF').length;
+  const staffUsersCount = users.filter((u) => u.role === 'ADMIN' || u.role === 'STAFF').length;
 
-  const navGroups: Array<{
+  const isWriter = currentAdmin?.staffLevel === 'WRITER';
+  const isSuperAdmin = !currentAdmin || currentAdmin.role === 'ADMIN' || currentAdmin.staffLevel === 'SUPER_ADMIN';
+
+  const allNavGroups: Array<{
     title: string;
     items: Array<{ id: AdminTab; label: string; icon: IconName; badge?: number }>;
   }> = [
@@ -323,7 +349,7 @@ export default function AdminDashboardPage() {
         { id: 'products', label: 'محصولات و رسانه', icon: 'package', badge: products.length },
         { id: 'categories', label: 'دسته‌بندی‌ها', icon: 'grid', badge: categories.length },
         { id: 'orders', label: 'سفارش‌ها و بارنامه', icon: 'cart', badge: orders.length },
-        { id: 'cardToCard', label: 'کارت‌به‌کارت و رسیدها', icon: 'wallet', badge: pendingReceiptsCount },
+        { id: 'cardToCard', label: 'پرداخت، درگاه و باربری', icon: 'wallet', badge: pendingReceiptsCount },
         { id: 'missing', label: 'قطعات ناموجود', icon: 'search', badge: missingParts.length },
       ],
     },
@@ -349,15 +375,29 @@ export default function AdminDashboardPage() {
     {
       title: 'کاربران و امور مالی',
       items: [
-        { id: 'users', label: 'مدیریت کاربران و کیف پول', icon: 'user', badge: users.length },
+        { id: 'users', label: 'مشتریان و کیف پول', icon: 'user', badge: regularUsersCount },
         { id: 'withdrawals', label: 'برداشت کیف پول', icon: 'wallet', badge: withdrawals.length },
       ],
     },
     {
-      title: 'امنیت و سیستم',
-      items: [{ id: 'audit', label: 'گزارش ممیزی (Audit)', icon: 'shield', badge: auditLogs.length }],
+      title: 'امنیت، مدیران و ممیزی',
+      items: [
+        { id: 'admins', label: 'مدیران و سطوح دسترسی', icon: 'shield', badge: staffUsersCount },
+        { id: 'audit', label: 'گزارش ممیزی (Audit)', icon: 'shield', badge: auditLogs.length },
+      ],
     },
   ];
+
+  const navGroups = allNavGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        if (isWriter) return item.id === 'blog' || item.id === 'overview';
+        if (!isSuperAdmin && (item.id === 'audit' || item.id === 'admins')) return false;
+        return true;
+      }),
+    }))
+    .filter((g) => g.items.length > 0);
 
   const filteredProducts = products.filter((p) => {
     if (prodCatFilter !== 'ALL' && (p.categoryId || p.category?.id) !== prodCatFilter) return false;
@@ -461,7 +501,7 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div dir="rtl" className={`flex min-h-screen transition-colors ${dark ? 'bg-slate-950 text-slate-100' : 'bg-surface-canvas text-ink'}`}>
+    <div dir="rtl" className={`flex min-h-screen transition-colors ${dark ? 'admin-dark bg-slate-950 text-slate-100' : 'bg-surface-canvas text-ink'}`}>
       {/* Desktop Persistent Sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 bg-scania-deep text-white shadow-float lg:block">
         {SidebarContent}
@@ -506,18 +546,20 @@ export default function AdminDashboardPage() {
               دلار: <strong className="font-mono">{Number(usdRate).toLocaleString('fa-IR')}</strong> ت
             </span>
 
-            <button
-              type="button"
-              onClick={() => {
-                setTab('products');
-                setEditingProduct(null);
-                setShowEditor(true);
-              }}
-              className="inline-flex items-center gap-1 rounded-full bg-scania-blue px-3.5 py-2 text-xs font-extrabold text-white shadow-soft hover:bg-scania-blueHover"
-            >
-              <AppIcon name="plus" size={14} />
-              <span className="hidden sm:inline">محصول جدید</span>
-            </button>
+            {!isWriter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('products');
+                  setEditingProduct(null);
+                  setShowEditor(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-scania-blue px-3.5 py-2 text-xs font-extrabold text-white shadow-soft hover:bg-scania-blueHover"
+              >
+                <AppIcon name="plus" size={14} />
+                <span className="hidden sm:inline">محصول جدید</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -735,6 +777,7 @@ export default function AdminDashboardPage() {
           {tab === 'cardToCard' && (
             <AdminCardToCardManager
               initialConfig={siteSettings.cardToCard}
+              initialShipping={siteSettings.shippingConfig}
               orders={orders}
               cardCls={cardCls}
               onSaved={loadAll}
@@ -811,6 +854,16 @@ export default function AdminDashboardPage() {
             />
           )}
 
+          {tab === 'admins' && isSuperAdmin && (
+            <AdminStaffManager
+              users={users}
+              currentAdminId={currentAdmin?.id}
+              cardCls={cardCls}
+              onChanged={loadAll}
+              showToast={showToast}
+            />
+          )}
+
           {tab === 'withdrawals' && (
             <AdminWithdrawalsManager
               withdrawals={withdrawals}
@@ -820,7 +873,7 @@ export default function AdminDashboardPage() {
             />
           )}
 
-          {tab === 'audit' && <AdminAuditLogsViewer logs={auditLogs} cardCls={cardCls} />}
+          {tab === 'audit' && isSuperAdmin && <AdminAuditLogsViewer logs={auditLogs} cardCls={cardCls} />}
         </main>
       </div>
     </div>

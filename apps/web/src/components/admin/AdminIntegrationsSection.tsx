@@ -11,25 +11,59 @@ import type { FxLogItem } from './AdminOverviewSection';
  * ============================================================================ */
 export function AdminCardToCardManager({
   initialConfig,
+  initialShipping,
   orders,
   cardCls,
   onSaved,
   showToast,
 }: {
   initialConfig: SiteSettingsMap['cardToCard'];
+  initialShipping: SiteSettingsMap['shippingConfig'];
   orders: AdminOrderRow[];
   cardCls: string;
   onSaved: () => void;
   showToast: (msg: string) => void;
 }) {
   const [cfg, setCfg] = useState(initialConfig);
+  const [shipCfg, setShipCfg] = useState(initialShipping);
   const [saving, setSaving] = useState(false);
+  const [savingShip, setSavingShip] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     setCfg(initialConfig);
   }, [initialConfig]);
+
+  useEffect(() => {
+    setShipCfg(initialShipping);
+  }, [initialShipping]);
+
+  async function handleSaveShipping(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingShip(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/settings/shippingConfig`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          value: {
+            ...shipCfg,
+            barbaryCostToman: Math.max(0, Number(shipCfg.barbaryCostToman) || 0),
+          },
+        }),
+      });
+      if (res.ok) {
+        showToast('تعرفه باربری و پیام پس‌کرایه با موفقیت ذخیره و در سبد خرید اعمال شد.');
+        onSaved();
+      } else {
+        showToast('خطا در ذخیره تنظیمات ارسال و باربری');
+      }
+    } finally {
+      setSavingShip(false);
+    }
+  }
 
   async function handleSaveConfig(e: React.FormEvent) {
     e.preventDefault();
@@ -155,6 +189,122 @@ export function AdminCardToCardManager({
               rows={2}
               value={cfg.instructionsFa}
               onChange={(e) => setCfg({ ...cfg, instructionsFa: e.target.value })}
+              className={inputCls}
+            />
+          </div>
+        </div>
+
+        {/* Expandable Online Payment Gateway Self-Configuration */}
+        {Boolean(cfg.gatewayEnabled) && (
+          <div className="mt-4 rounded-2xl border border-blue-200 bg-scania-ice/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <strong className="block text-xs font-black text-scania-navy">
+                  تنظیمات اتصال مستقیم درگاه پرداخت آنلاین (بدون نیاز به برنامه‌نویس)
+                </strong>
+                <span className="text-[11px] text-ink-muted">
+                  به‌محض دریافت کد پذیرنده (Merchant ID) از زرین‌پال یا بانک، اینجا وارد و ذخیره کنید.
+                </span>
+              </div>
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-scania-navy">
+                <input
+                  type="checkbox"
+                  checked={Boolean(cfg.gatewaySandbox)}
+                  onChange={(e) => setCfg({ ...cfg, gatewaySandbox: e.target.checked })}
+                />
+                حالت آزمایشی (Sandbox)
+              </label>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-ink-soft">ارائه‌دهنده درگاه پرداخت</label>
+                <select
+                  value={cfg.gatewayProvider || 'ZARINPAL'}
+                  onChange={(e) =>
+                    setCfg({
+                      ...cfg,
+                      gatewayProvider: e.target.value as 'ZARINPAL' | 'SAMAN' | 'IDPAY' | 'OTHER',
+                    })
+                  }
+                  className={inputCls}
+                >
+                  <option value="ZARINPAL">زرین‌پال (Zarinpal)</option>
+                  <option value="SAMAN">بانک سامان / سپ (SEP)</option>
+                  <option value="IDPAY">آیدی‌پی (IDPay)</option>
+                  <option value="OTHER">سایر درگاه‌های بانکی</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-ink-soft">کد پذیرنده / Merchant ID *</label>
+                <input
+                  dir="ltr"
+                  value={cfg.gatewayMerchantId || ''}
+                  onChange={(e) => setCfg({ ...cfg, gatewayMerchantId: e.target.value })}
+                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-ink-soft">توکن API / کلید مخفی (اختیاری)</label>
+                <input
+                  dir="ltr"
+                  type="password"
+                  value={cfg.gatewayToken || ''}
+                  onChange={(e) => setCfg({ ...cfg, gatewayToken: e.target.value })}
+                  placeholder="API Key / Secret Token"
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </form>
+
+      {/* Freight / Shipping Cost & Collect Notice Configuration */}
+      <form onSubmit={handleSaveShipping} className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black">تنظیم هزینه باربری و پیام پس‌کرایه ارسال (تیپاکس و پست پیشتاز)</h2>
+            <p className="text-[11px] text-ink-muted">
+              هزینه باربری به‌صورت خودکار به جمع فاکتور سبد خرید اضافه می‌شود؛ برای تیپاکس و پست پیشتاز، پیام پس‌کرایه فوراً به مشتری نمایش داده می‌شود.
+            </p>
+          </div>
+          <button type="submit" disabled={savingShip} className="rounded-full bg-scania-blue px-5 py-2 text-xs font-extrabold text-white">
+            {savingShip ? 'در حال ذخیره...' : 'ذخیره تنظیمات باربری و ارسال'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">هزینه ثابت ارسال با باربری (تومان) *</label>
+            <input
+              required
+              dir="ltr"
+              type="number"
+              min={0}
+              step={10000}
+              value={shipCfg.barbaryCostToman ?? 600000}
+              onChange={(e) => setShipCfg({ ...shipCfg, barbaryCostToman: Number(e.target.value) || 0 })}
+              className={`${inputCls} font-mono font-bold`}
+            />
+            <span className="mt-1 block text-[10px] text-ink-muted">
+              معادل {Number(shipCfg.barbaryCostToman ?? 0).toLocaleString('fa-IR')} تومان (بلافاصله در سبد خرید اعمال می‌شود)
+            </span>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">متن راهنمای تحویل حضوری (انبار طرق مشهد)</label>
+            <input
+              value={shipCfg.pickupNoticeFa || ''}
+              onChange={(e) => setShipCfg({ ...shipCfg, pickupNoticeFa: e.target.value })}
+              className={inputCls}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">پیام هشدار پس‌کرایه هنگام انتخاب تیپاکس یا پست پیشتاز</label>
+            <textarea
+              rows={2}
+              value={shipCfg.collectNoticeFa || ''}
+              onChange={(e) => setShipCfg({ ...shipCfg, collectNoticeFa: e.target.value })}
               className={inputCls}
             />
           </div>

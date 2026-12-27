@@ -185,7 +185,7 @@ export function ProductDetailClient({
 
             {/* Scania Ice Blue Authenticity Banner */}
             <div
-              className={`mb-4 flex items-center gap-2.5 rounded-xl border border-blue-200 bg-scania-ice px-4 py-3 text-xs font-extrabold text-scania-navy ${
+              className={`mb-2.5 flex items-center gap-2.5 rounded-xl border border-blue-200 bg-scania-ice px-4 py-3 text-xs font-extrabold text-scania-navy ${
                 isEn ? 'border-l-4 border-l-scania-blue' : 'border-r-4 border-r-scania-blue'
               }`}
             >
@@ -196,6 +196,28 @@ export function ProductDetailClient({
                   : 'تضمین اصالت استوک اروپایی، سلامت تست‌شده توسط کارشناس اسکانیاچی و ارسال سریع به سراسر کشور'}
               </span>
             </div>
+
+            {/* Matching Red Erbil Direct Purchase Box */}
+            {settings.header?.showErbilBanner !== false && (
+              <a
+                href={`tel:${settings.header?.erbilPhone || '09153441442'}`}
+                className={`mb-4 flex items-center justify-between gap-2.5 rounded-xl border border-red-200 bg-scania-redSoft px-4 py-3 text-xs font-black text-scania-red transition hover:border-scania-red hover:bg-red-100/70 ${
+                  isEn ? 'border-l-4 border-l-scania-red' : 'border-r-4 border-r-scania-red'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-scania-red text-white">
+                    <AppIcon name="check" size={13} strokeWidth={3} />
+                  </span>
+                  <span>
+                    {isEn
+                      ? settings.header?.erbilTextEn || 'Direct Purchase from Erbil: 09153441442'
+                      : settings.header?.erbilTextFa || 'خرید مستقیم از اربیل ۰۹۱۵۳۴۴۱۴۴۲'}
+                  </span>
+                </span>
+                <AppIcon name="phone" size={15} className="shrink-0 text-scania-red" />
+              </a>
+            )}
 
             <div className="mb-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div className="rounded-xl border border-line bg-surface-card p-3">

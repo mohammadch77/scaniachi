@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { formatMoney } from '@scaniachi/shared';
 import { AppIcon } from '@/components/icons';
 import { useStore } from '@/context/store-context';
@@ -12,11 +11,12 @@ interface CreatedOrderState {
   id: string;
   orderNumber: string;
   payableToman: number;
+  shippingCostToman: number;
   paymentMethod: string;
+  receiptToken?: string;
 }
 
 export default function CartPage() {
-  const router = useRouter();
   const {
     cart,
     cartSubtotalToman,
@@ -32,10 +32,14 @@ export default function CartPage() {
   } = useStore();
 
   const c2c = settings.cardToCard;
-  const [shippingCode, setShippingCode] = useState('barbary');
+  const shipCfg = settings.shippingConfig;
+  const barbaryCost = Math.max(0, Number(shipCfg?.barbaryCostToman) || 0);
+  const [shippingCode, setShippingCode] = useState<'barbary' | 'tipax' | 'post' | 'pickup'>('barbary');
   const [paymentMethod, setPaymentMethod] = useState<'BANK_TRANSFER' | 'GATEWAY'>(
     c2c?.enabled !== false ? 'BANK_TRANSFER' : 'GATEWAY',
   );
+  const shippingFeeToman = shippingCode === 'barbary' ? barbaryCost : 0;
+  const grandTotalToman = cartSubtotalToman + shippingFeeToman;
   const [address, setAddress] = useState({
     recipientName: '',
     recipientPhone: '',
@@ -80,18 +84,15 @@ export default function CartPage() {
           customerNote: customerNote.trim() || undefined,
         }),
       });
-      if (res.status === 401) {
-        showToast(isEn ? 'Please sign in first to complete checkout.' : 'برای ثبت نهایی سفارش ابتدا وارد حساب کاربری شوید.');
-        router.push('/auth');
-        return;
-      }
       const data = await res.json();
       if (!res.ok) throw new Error(Array.isArray(data.message) ? data.message[0] : data.message);
       setCreatedOrder({
         id: data.order.id,
         orderNumber: data.order.orderNumber,
-        payableToman: Number(data.order.payableToman ?? cartSubtotalToman),
+        payableToman: Number(data.order.payableToman ?? grandTotalToman),
+        shippingCostToman: Number(data.order.shippingCostToman ?? shippingFeeToman),
         paymentMethod,
+        receiptToken: data.receiptToken,
       });
       clearCart();
       showToast(
@@ -142,6 +143,7 @@ export default function CartPage() {
         body: JSON.stringify({
           receiptImageUrl: receiptUrl,
           refCode: refCode.trim() || undefined,
+          receiptToken: createdOrder.receiptToken,
         }),
       });
       const data = await res.json();
@@ -414,18 +416,68 @@ export default function CartPage() {
               <input placeholder={isEn ? 'Order Note (Optional)' : 'توضیحات تکمیلی سفارش یا نام باربری دلخواه (اختیاری)'} value={customerNote} onChange={(e) => setCustomerNote(e.target.value)} className="rounded-xl border border-line bg-surface-canvas px-3.5 py-2.5 text-xs outline-none focus:border-scania-blue focus:bg-white sm:col-span-2" />
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {[
-                { code: 'barbary', label: isEn ? 'Freight Carrier (Collect)' : 'باربری (پس‌کرایه)' },
-                { code: 'tipax', label: isEn ? 'Tipax Express (1–2 Days)' : 'تیپاکس سریع' },
-                { code: 'post', label: isEn ? 'Express Post' : 'پست پیشتاز' },
-                { code: 'pickup', label: isEn ? 'In-Store Pickup' : 'تحویل حضوری' },
-              ].map((m) => (
-                <label key={m.code} className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-bold ${shippingCode === m.code ? 'border-scania-blue bg-scania-ice text-scania-blue' : 'border-line'}`}>
-                  <input type="radio" name="ship" checked={shippingCode === m.code} onChange={() => setShippingCode(m.code)} />
-                  {m.label}
-                </label>
-              ))}
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {[
+                  {
+                    code: 'barbary' as const,
+                    label: isEn ? 'Freight Carrier (Barbari)' : 'باربری',
+                    sub:
+                      barbaryCost > 0
+                        ? isEn
+                          ? `+${barbaryCost.toLocaleString('en-US')} Toman`
+                          : `+ ${barbaryCost.toLocaleString('fa-IR')} تومان (محاسبه در فاکتور)`
+                        : isEn
+                          ? 'Configured by admin'
+                          : 'محاسبه در فاکتور',
+                  },
+                  {
+                    code: 'tipax' as const,
+                    label: isEn ? 'Tipax Express (1–2 Days)' : 'تیپاکس سریع',
+                    sub: isEn ? 'Freight collect on delivery' : 'پس‌کرایه هنگام تحویل',
+                  },
+                  {
+                    code: 'post' as const,
+                    label: isEn ? 'Express Post' : 'پست پیشتاز',
+                    sub: isEn ? 'Freight collect on delivery' : 'پس‌کرایه هنگام تحویل',
+                  },
+                  {
+                    code: 'pickup' as const,
+                    label: isEn ? 'In-Store Pickup' : 'تحویل حضوری',
+                    sub: isEn ? 'Free pickup' : 'رایگان (مشهد - طرق)',
+                  },
+                ].map((m) => (
+                  <label
+                    key={m.code}
+                    className={`flex cursor-pointer flex-col gap-0.5 rounded-xl border p-3 text-xs transition ${
+                      shippingCode === m.code ? 'border-scania-blue bg-scania-ice text-scania-blue' : 'border-line'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-extrabold">
+                      <input
+                        type="radio"
+                        name="ship"
+                        checked={shippingCode === m.code}
+                        onChange={() => setShippingCode(m.code)}
+                      />
+                      {m.label}
+                    </span>
+                    <span className="pr-5 text-[10px] font-bold text-ink-muted">{m.sub}</span>
+                  </label>
+                ))}
+              </div>
+
+              {(shippingCode === 'tipax' || shippingCode === 'post') && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold leading-6 text-amber-900">
+                  {isEn ? shipCfg?.collectNoticeEn : shipCfg?.collectNoticeFa}
+                </div>
+              )}
+
+              {shippingCode === 'pickup' && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold leading-6 text-emerald-800">
+                  {isEn ? shipCfg?.pickupNoticeEn : shipCfg?.pickupNoticeFa}
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -459,16 +511,38 @@ export default function CartPage() {
         <div className="lg:col-span-5">
           <div className="sticky top-28 rounded-panel border border-blue-200 bg-white p-5 shadow-soft space-y-4">
             <h2 className="text-sm font-black text-scania-navy">{isEn ? 'Order Summary' : 'خلاصه‌ی سفارش'}</h2>
-            <div className="flex items-center justify-between border-b border-line pb-3 text-xs">
-              <span className="text-ink-muted">{isEn ? 'Subtotal' : 'جمع کل قطعات'}</span>
-              <strong className="text-base font-black text-scania-navy tabular-nums">
-                {formatMoney(cartSubtotalToman, currency, fx, locale)}
-              </strong>
+            <div className="space-y-2 border-b border-line pb-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-ink-muted">{isEn ? 'Parts Subtotal' : 'جمع کل قطعات'}</span>
+                <strong className="font-bold text-scania-navy tabular-nums">
+                  {formatMoney(cartSubtotalToman, currency, fx, locale)}
+                </strong>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-ink-muted">{isEn ? 'Shipping Cost' : 'هزینه‌ی ارسال'}</span>
+                <strong className="font-bold text-scania-blue tabular-nums">
+                  {shippingFeeToman > 0
+                    ? formatMoney(shippingFeeToman, currency, fx, locale)
+                    : shippingCode === 'pickup'
+                      ? isEn
+                        ? 'Free'
+                        : 'رایگان (تحویل حضوری)'
+                      : isEn
+                        ? 'Freight Collect'
+                        : 'پس‌کرایه با دریافت‌کننده'}
+                </strong>
+              </div>
+              <div className="flex items-center justify-between border-t border-line pt-2">
+                <span className="font-extrabold text-scania-navy">{isEn ? 'Total Payable' : 'مبلغ نهایی قابل پرداخت'}</span>
+                <strong className="text-base font-black text-scania-navy tabular-nums">
+                  {formatMoney(grandTotalToman, currency, fx, locale)}
+                </strong>
+              </div>
             </div>
             <div className="flex items-center justify-between text-xs text-ink-soft">
               <span>{isEn ? 'Equivalent in USD' : 'معادل دلاری (نرخ لحظه‌ای)'}</span>
               <span className="font-mono font-bold text-scania-blue">
-                ≈ {formatMoney(cartSubtotalToman, 'USD', fx, 'en')} USD
+                ≈ {formatMoney(grandTotalToman, 'USD', fx, 'en')} USD
               </span>
             </div>
             <button

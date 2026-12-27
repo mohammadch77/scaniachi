@@ -9,10 +9,13 @@ import {
   WalletTxType,
 } from '@prisma/client';
 import * as crypto from 'crypto';
+import { normalizeIranPhone } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload } from '../../common/guards/auth.guards';
 import { WalletService } from '../wallet/wallet.service';
 import { TelegramService } from '../telegram/telegram.service';
+import { SmsService } from '../sms/sms.service';
+import { DEFAULT_SITE_SETTINGS } from '../cms/default-settings';
 import { CreateOrderDto } from './orders.dto';
 
 @Injectable()
@@ -21,7 +24,13 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly wallet: WalletService,
     private readonly telegram: TelegramService,
+    private readonly sms: SmsService,
   ) {}
+
+  private signReceiptToken(orderId: string, orderNumber: string): string {
+    const secret = process.env.JWT_ACCESS_SECRET || 'scaniachi_receipt_secret';
+    return crypto.createHmac('sha256', secret).update(`${orderId}:${orderNumber}`).digest('hex');
+  }
 
   async listShippingMethods() {
     return this.prisma.shippingMethod.findMany({
@@ -63,11 +72,40 @@ export class OrdersService {
    * - Atomically decrements stock with `gte: qty` guard against race conditions
    * - Freezes unit prices, FX rates, and address snapshot for invoice integrity
    */
-  async checkout(user: AuthUserPayload, dto: CreateOrderDto) {
-    const usePartnerPrice =
-      user.role === UserRole.ADMIN || (user.role === UserRole.PARTNER && user.isPartnerApproved);
+  async checkout(user: AuthUserPayload | undefined, dto: CreateOrderDto) {
+    const usePartnerPrice = Boolean(
+      user && (user.role === UserRole.ADMIN || (user.role === UserRole.PARTNER && user.isPartnerApproved)),
+    );
+
+    const shippingSettingRow = await this.prisma.siteSetting.findUnique({ where: { key: 'shippingConfig' } });
+    const shippingCfg = {
+      ...DEFAULT_SITE_SETTINGS.shippingConfig,
+      ...((shippingSettingRow?.value && typeof shippingSettingRow.value === 'object'
+        ? shippingSettingRow.value
+        : {}) as Partial<typeof DEFAULT_SITE_SETTINGS.shippingConfig>),
+    };
 
     const result = await this.prisma.$transaction(async (tx) => {
+      // Resolve customer user seamlessly (either logged-in user OR automatic guest record by mobile number)
+      let resolvedUserId = user?.sub;
+      const cleanPhone = normalizeIranPhone(dto.address.recipientPhone);
+      if (!resolvedUserId) {
+        if (!/^09\d{9}$/.test(cleanPhone)) {
+          throw new BadRequestException('لطفاً شماره موبایل معتبر ۱۱ رقمی وارد کنید.');
+        }
+        let guestUser = await tx.user.findUnique({ where: { phone: cleanPhone } });
+        if (!guestUser) {
+          guestUser = await tx.user.create({
+            data: {
+              phone: cleanPhone,
+              fullName: dto.address.recipientName.trim() || `مشتری ${cleanPhone.slice(-4)}`,
+              role: UserRole.CUSTOMER,
+            },
+          });
+        }
+        resolvedUserId = guestUser.id;
+      }
+
       const shippingMethod = await tx.shippingMethod.findFirst({
         where: { code: dto.shippingMethodCode, isActive: true },
       });
@@ -127,7 +165,12 @@ export class OrdersService {
         await tx.discountCoupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
       }
 
-      let shippingCostToman = shippingMethod.isFreightCollect ? BigInt(0) : shippingMethod.baseCostToman;
+      let shippingCostToman = BigInt(0);
+      if (shippingMethod.code === 'barbary') {
+        shippingCostToman = BigInt(Math.max(0, Number(shippingCfg.barbaryCostToman) || 0));
+      } else if (!shippingMethod.isFreightCollect && shippingMethod.baseCostToman > BigInt(0)) {
+        shippingCostToman = shippingMethod.baseCostToman;
+      }
       if (shippingMethod.freeAboveToman !== null && subtotalToman >= shippingMethod.freeAboveToman) {
         shippingCostToman = BigInt(0);
       }
@@ -135,9 +178,9 @@ export class OrdersService {
       const totalOrderToman = subtotalToman - discountToman + shippingCostToman;
 
       let walletUsedToman = BigInt(0);
-      if (dto.paymentMethod === PaymentMethod.WALLET) {
+      if (user && dto.paymentMethod === PaymentMethod.WALLET) {
         walletUsedToman = totalOrderToman;
-      } else if (dto.paymentMethod === PaymentMethod.HYBRID && dto.walletUseAmountToman) {
+      } else if (user && dto.paymentMethod === PaymentMethod.HYBRID && dto.walletUseAmountToman) {
         const reqWallet = BigInt(dto.walletUseAmountToman);
         walletUsedToman = reqWallet > totalOrderToman ? totalOrderToman : reqWallet;
       }
@@ -151,7 +194,7 @@ export class OrdersService {
       const order = await tx.order.create({
         data: {
           orderNumber,
-          userId: user.sub,
+          userId: resolvedUserId,
           shippingMethodId: shippingMethod.id,
           couponId,
           status: isFullyPaidByWallet
@@ -167,7 +210,7 @@ export class OrdersService {
           payableToman,
           displayCurrency: dto.displayCurrency ?? CurrencyCode.IRT,
           fxRateSnapshotJson: fxRates.map((r) => ({ currency: r.currency, rateToman: Number(r.rateToman) })),
-          addressSnapshotJson: { ...dto.address },
+          addressSnapshotJson: { ...dto.address, recipientPhone: cleanPhone },
           customerNote: dto.customerNote?.trim() || null,
           paidAt: isFullyPaidByWallet ? new Date() : null,
           items: { create: preparedItems },
@@ -182,7 +225,7 @@ export class OrdersService {
       // Atomic immutable ledger debit when using Wallet or Hybrid checkout
       if (walletUsedToman > BigInt(0)) {
         await this.wallet.appendEntryInTx(tx, {
-          userId: user.sub,
+          userId: resolvedUserId,
           txType: WalletTxType.ORDER_PAYMENT,
           amountToman: -walletUsedToman,
           reason: `پرداخت سفارش ${orderNumber}`,
@@ -197,7 +240,7 @@ export class OrdersService {
         const earnedPoints = Number(totalOrderToman / BigInt(1000000));
         if (earnedPoints > 0) {
           await tx.user.update({
-            where: { id: user.sub },
+            where: { id: resolvedUserId },
             data: { loyaltyPoints: { increment: earnedPoints } },
           });
         }
@@ -208,7 +251,7 @@ export class OrdersService {
         await tx.paymentTransaction.create({
           data: {
             orderId: order.id,
-            userId: user.sub,
+            userId: resolvedUserId,
             gateway:
               dto.paymentMethod === PaymentMethod.BANK_TRANSFER
                 ? 'card-to-card'
@@ -220,8 +263,11 @@ export class OrdersService {
         });
       }
 
+      const receiptToken = this.signReceiptToken(order.id, order.orderNumber);
+
       return {
         order,
+        receiptToken,
         payment: {
           authority,
           paidByWallet: isFullyPaidByWallet,
@@ -234,21 +280,31 @@ export class OrdersService {
       };
     });
 
-    // Fire-and-forget Telegram notification after transaction commits
+    // Fire-and-forget Telegram alert to Admin + Transactional SMS to Customer
     this.telegram.notifyNewOrder(result.order).catch(() => undefined);
+    const customerPhone = normalizeIranPhone(dto.address.recipientPhone || result.order.user?.phone || '');
+    if (customerPhone) {
+      const totalStr = Number(result.order.payableToman + result.order.walletUsedToman).toLocaleString('fa-IR');
+      this.sms
+        .sendTransactional(
+          customerPhone,
+          `اسکانیاچی: سفارش شما با شماره ${result.order.orderNumber} به مبلغ ${totalStr} تومان ثبت شد. پشتیبانی: 09153441442`,
+        )
+        .catch(() => undefined);
+    }
     return result;
   }
 
   async submitCardToCardReceipt(
-    userId: string,
+    userId: string | undefined,
     orderId: string,
-    body: { receiptImageUrl: string; refCode?: string },
+    body: { receiptImageUrl: string; refCode?: string; receiptToken?: string },
   ) {
     if (!body.receiptImageUrl?.trim()) {
       throw new BadRequestException('تصویر رسید کارت‌به‌کارت الزامی است.');
     }
-    const order = await this.prisma.order.findFirst({
-      where: { id: orderId, userId },
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
       include: {
         user: { select: { fullName: true, phone: true } },
         items: true,
@@ -256,6 +312,13 @@ export class OrdersService {
       },
     });
     if (!order) throw new NotFoundException('سفارش مورد نظر یافت نشد.');
+
+    // Verify ownership via EITHER authenticated session OR signed guest receiptToken
+    const expectedToken = this.signReceiptToken(order.id, order.orderNumber);
+    const hasValidToken = Boolean(body.receiptToken && body.receiptToken === expectedToken);
+    if (!hasValidToken && (!userId || order.userId !== userId)) {
+      throw new BadRequestException('دسترسی به ثبت رسید این سفارش معتبر نیست.');
+    }
 
     const latestPayment = order.payments[0];
     if (latestPayment) {
@@ -272,7 +335,7 @@ export class OrdersService {
       await this.prisma.paymentTransaction.create({
         data: {
           orderId: order.id,
-          userId,
+          userId: order.userId,
           gateway: 'card-to-card',
           authority: `C2C-${crypto.randomBytes(10).toString('hex')}`,
           amountToman: order.payableToman,

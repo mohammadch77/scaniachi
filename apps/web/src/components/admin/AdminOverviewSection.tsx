@@ -157,6 +157,7 @@ export function AdminOverviewSection({
         </button>
         <a
           href={`${API_BASE}/admin/orders/export/csv`}
+          download="scaniachi-sales-report.csv"
           className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white shadow-soft transition hover:bg-emerald-700"
         >
           <AppIcon name="check" size={15} />
