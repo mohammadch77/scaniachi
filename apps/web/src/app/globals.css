@@ -87,3 +87,10 @@
 .admin-dark textarea::placeholder {
   color: #64748b !important;
 }
+.admin-dark .bg-white,
+.admin-dark .bg-white\/80 {
+  background-color: #1e293b !important;
+}
+.admin-dark .bg-blue-50 {
+  background-color: #1e3a5f !important;
+}

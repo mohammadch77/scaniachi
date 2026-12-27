@@ -199,7 +199,7 @@ export function AdminOverviewSection({
                 با محافظ جهش ۱۵٪ برای جلوگیری از خطای قیمت‌گذاری در نوسانات ناگهانی
               </p>
             </div>
-            <label className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1 text-[11px] font-bold text-scania-navy">
+            <label className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold ${dark ? 'border-slate-700 bg-slate-800 text-slate-100' : 'border-line bg-white text-scania-navy'}`}>
               <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} />
               قفل دستی نرخ
             </label>
