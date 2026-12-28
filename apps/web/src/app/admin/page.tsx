@@ -329,9 +329,10 @@ export default function AdminDashboardPage() {
 
   const cardCls = dark ? 'border-slate-800 bg-slate-900 text-slate-100' : 'border-line bg-white text-ink';
 
+  const pendingDepositsCount = walletDeposits.filter((d) => d.status === 'INITIATED').length;
+  const pendingWithdrawalsCount = withdrawals.filter((w) => w.status === 'PENDING').length;
   const pendingReceiptsCount =
-    orders.filter((o) => o.status === 'AWAITING_RECEIPT_REVIEW').length +
-    walletDeposits.filter((d) => d.status === 'INITIATED').length;
+    orders.filter((o) => o.status === 'AWAITING_RECEIPT_REVIEW').length + pendingDepositsCount;
   const regularUsersCount = users.filter((u) => u.role !== 'ADMIN' && u.role !== 'STAFF').length;
   const staffUsersCount = users.filter((u) => u.role === 'ADMIN' || u.role === 'STAFF').length;
 
@@ -382,7 +383,12 @@ export default function AdminDashboardPage() {
       title: 'کاربران و امور مالی',
       items: [
         { id: 'users', label: 'مشتریان و کیف پول', icon: 'user', badge: regularUsersCount },
-        { id: 'withdrawals', label: 'برداشت کیف پول', icon: 'wallet', badge: withdrawals.length },
+        {
+          id: 'withdrawals',
+          label: 'شارژ و برداشت کیف پول',
+          icon: 'wallet',
+          badge: pendingDepositsCount + pendingWithdrawalsCount,
+        },
       ],
     },
     {
@@ -855,8 +861,10 @@ export default function AdminDashboardPage() {
           {tab === 'users' && (
             <AdminUsersManager
               users={users}
+              walletDeposits={walletDeposits}
               cardCls={cardCls}
               onChanged={loadAll}
+              onOpenDepositsTab={() => setTab('withdrawals')}
               showToast={showToast}
             />
           )}
@@ -874,6 +882,7 @@ export default function AdminDashboardPage() {
           {tab === 'withdrawals' && (
             <AdminWithdrawalsManager
               withdrawals={withdrawals}
+              walletDeposits={walletDeposits}
               cardCls={cardCls}
               onChanged={loadAll}
               showToast={showToast}

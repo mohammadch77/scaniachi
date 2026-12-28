@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { API_BASE } from '@/lib/api/client';
+import type { AdminWalletDepositRow } from './AdminIntegrationsSection';
 
 export interface AdminUserRow {
   id: string;
@@ -92,13 +93,17 @@ export interface AdminAuditLogRow {
 
 export function AdminUsersManager({
   users,
+  walletDeposits = [],
   cardCls,
   onChanged,
+  onOpenDepositsTab,
   showToast,
 }: {
   users: AdminUserRow[];
+  walletDeposits?: AdminWalletDepositRow[];
   cardCls: string;
   onChanged: () => void;
+  onOpenDepositsTab?: () => void;
   showToast: (msg: string) => void;
 }) {
   const [q, setQ] = useState('');
@@ -139,6 +144,29 @@ export function AdminUsersManager({
 
   // Only regular customers & partners here (Admins/Writers live in their own separate module!)
   const regularUsers = users.filter((u) => u.role !== 'ADMIN' && u.role !== 'STAFF');
+  const pendingDeposits = walletDeposits.filter((d) => d.status === 'INITIATED');
+  const [busyDepositId, setBusyDepositId] = useState<string | null>(null);
+
+  async function quickReviewDeposit(depositId: string, approve: boolean) {
+    setBusyDepositId(depositId);
+    try {
+      const res = await fetch(`${API_BASE}/admin/wallet/deposits/${depositId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ approve }),
+      });
+      if (res.ok) {
+        showToast(approve ? 'رسید شارژ تأیید و مبلغ به کیف پول کاربر اضافه شد!' : 'رسید شارژ رد شد.');
+        onChanged();
+        if (selectedId) openUserDetail(selectedId);
+      } else {
+        showToast('خطا در بررسی رسید شارژ کیف پول');
+      }
+    } finally {
+      setBusyDepositId(null);
+    }
+  }
 
   const filtered = regularUsers.filter((u) => {
     if (!q.trim()) return true;
@@ -294,6 +322,28 @@ export function AdminUsersManager({
 
   return (
     <div className="space-y-4">
+      {pendingDeposits.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 shadow-soft">
+          <div>
+            <strong className="block text-sm font-black text-amber-900">
+              🔔 {pendingDeposits.length.toLocaleString('fa-IR')} درخواست جدید شارژ کارت‌به‌کارت کیف پول در انتظار تأیید رسید!
+            </strong>
+            <span className="text-[11px] text-amber-800">
+              برای مشاهده‌ی اسکرین‌شات رسید، مبلغ و تأیید خودکار شارژ، روی دکمه‌ی روبرو کلیک کنید یا پرونده‌ی خود کاربر را باز نمایید.
+            </span>
+          </div>
+          {onOpenDepositsTab && (
+            <button
+              type="button"
+              onClick={onOpenDepositsTab}
+              className="rounded-full bg-amber-600 px-4 py-2 text-xs font-extrabold text-white shadow-soft hover:bg-amber-700"
+            >
+              مشاهده و تأیید رسیدهای شارژ ←
+            </button>
+          )}
+        </div>
+      )}
+
       <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-soft ${cardCls}`}>
         <div>
           <h2 className="text-sm font-black">مدیریت مشتریان، همکاران و کیف پول ({regularUsers.length})</h2>
@@ -398,6 +448,11 @@ export function AdminUsersManager({
                     )}
                     {u.isBlocked && (
                       <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-scania-red">مسدود</span>
+                    )}
+                    {pendingDeposits.filter((d) => d.user.id === u.id).length > 0 && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                        💳 درخواست شارژ ({pendingDeposits.filter((d) => d.user.id === u.id).length})
+                      </span>
                     )}
                   </div>
                 </td>
@@ -610,6 +665,66 @@ export function AdminUsersManager({
                           </strong>
                         </div>
                       </div>
+
+                      {/* Pending / Recent Card-to-Card Deposit Requests for This Specific Customer */}
+                      {walletDeposits.filter((d) => d.user.id === detail.user.id).length > 0 && (
+                        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+                          <strong className="block text-xs font-black text-amber-900">
+                            درخواست‌های شارژ کارت‌به‌کارت این کاربر ({walletDeposits.filter((d) => d.user.id === detail.user.id).length})
+                          </strong>
+                          <div className="space-y-2">
+                            {walletDeposits
+                              .filter((d) => d.user.id === detail.user.id)
+                              .map((d) => (
+                                <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white p-3 text-xs">
+                                  <div className="flex items-center gap-3">
+                                    {d.receiptImageUrl && (
+                                      <a href={d.receiptImageUrl} target="_blank" rel="noreferrer" className="shrink-0">
+                                        <img
+                                          src={d.receiptImageUrl}
+                                          alt="رسید شارژ"
+                                          className="h-14 w-14 rounded-lg border border-blue-200 object-cover"
+                                        />
+                                      </a>
+                                    )}
+                                    <div>
+                                      <strong className="font-mono text-scania-navy">
+                                        {Number(d.amountToman).toLocaleString('fa-IR')} تومان{' '}
+                                        <span className="text-[10px] text-ink-muted">
+                                          ({(Number(d.amountToman) * 10).toLocaleString('fa-IR')} ریال)
+                                        </span>
+                                      </strong>
+                                      <div className="text-[11px] text-ink-muted">
+                                        کارت/پیگیری: <span dir="ltr" className="font-mono font-bold">{d.refId || '—'}</span> ·{' '}
+                                        {d.status === 'VERIFIED' ? '✅ تأییدشده' : d.status === 'FAILED' ? '❌ ردشده' : '⏳ در انتظار تأیید'}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {d.status === 'INITIATED' && (
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={busyDepositId === d.id}
+                                        onClick={() => quickReviewDeposit(d.id, true)}
+                                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-emerald-700"
+                                      >
+                                        تأیید و شارژ ✓
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busyDepositId === d.id}
+                                        onClick={() => quickReviewDeposit(d.id, false)}
+                                        className="rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-scania-red hover:bg-scania-red hover:text-white"
+                                      >
+                                        رد ✕
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                          </div>
+                        </div>
+                      )}
 
                       <form onSubmit={handleWalletAdjust} className="rounded-2xl border border-line bg-surface-canvas p-4 space-y-3">
                         <strong className="block text-xs font-black text-scania-navy">شارژ یا کسر دستی کیف پول کاربر (ثبت در دفترکل امن)</strong>
@@ -966,15 +1081,40 @@ export function AdminStaffManager({
 
 export function AdminWithdrawalsManager({
   withdrawals,
+  walletDeposits = [],
   cardCls,
   onChanged,
   showToast,
 }: {
   withdrawals: AdminWithdrawalRow[];
+  walletDeposits?: AdminWalletDepositRow[];
   cardCls: string;
   onChanged: () => void;
   showToast: (msg: string) => void;
 }) {
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function reviewDeposit(depositId: string, approve: boolean) {
+    setBusyId(depositId);
+    try {
+      const res = await fetch(`${API_BASE}/admin/wallet/deposits/${depositId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ approve, adminNote: notes[depositId] || undefined }),
+      });
+      if (res.ok) {
+        showToast(approve ? 'رسید شارژ تأیید و مبلغ به کیف پول کاربر اضافه شد!' : 'رسید شارژ کیف پول رد شد.');
+        onChanged();
+      } else {
+        showToast('خطا در بررسی رسید شارژ کیف پول');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function review(id: string, status: 'PAID' | 'REJECTED') {
     const res = await fetch(`${API_BASE}/admin/wallet/withdrawals/${id}`, {
       method: 'PATCH',
@@ -991,34 +1131,147 @@ export function AdminWithdrawalsManager({
     }
   }
 
+  const pendingDepositsCount = walletDeposits.filter((d) => d.status === 'INITIATED').length;
+
   return (
-    <div className={`rounded-2xl border p-5 shadow-soft ${cardCls}`}>
-      <h2 className="mb-4 text-sm font-black">درخواست‌های برداشت کیف پول (شبا)</h2>
-      {withdrawals.length === 0 ? (
-        <p className="py-6 text-center text-xs text-ink-muted">درخواست برداشتی ثبت نشده است.</p>
-      ) : (
-        <div className="divide-y divide-line text-xs">
-          {withdrawals.map((w) => (
-            <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-              <div>
-                <strong>{w.accountHolder}</strong> —{' '}
-                <strong className="font-mono text-scania-blue">{Number(w.amountToman).toLocaleString('fa-IR')} تومان</strong>
-                <div dir="ltr" className="mt-0.5 font-mono text-[11px] text-ink-muted">{w.iban}</div>
-                <div className="text-[11px] text-ink-muted">{w.user.fullName} ({w.user.phone})</div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-scania-ice px-2.5 py-0.5 text-[10px] font-bold text-scania-blue">{w.status}</span>
-                {w.status === 'PENDING' && (
-                  <>
-                    <button type="button" onClick={() => review(w.id, 'PAID')} className="rounded-lg bg-emerald-600 px-3 py-1 font-bold text-white">تایید واریز</button>
-                    <button type="button" onClick={() => review(w.id, 'REJECTED')} className="rounded-lg bg-scania-red px-3 py-1 font-bold text-white">رد و بازگشت وجه</button>
-                  </>
+    <div className="space-y-6">
+      {/* 1. Customer Card-to-Card Wallet Top-Up Requests (FRONT & CENTER!) */}
+      <div className={`rounded-2xl border p-5 shadow-soft ${cardCls}`}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black">💳 درخواست‌های شارژ کیف پول (کارت‌به‌کارت) ({walletDeposits.length})</h2>
+            <p className="text-[11px] text-ink-muted">
+              پس از بررسی تصویر رسید و ۴ رقم آخر کارت مشتری، با زدن «تأیید و شارژ کیف پول» موجودی کاربر به‌صورت خودکار افزایش می‌یابد.
+            </p>
+          </div>
+          <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold text-amber-800">
+            در انتظار بررسی: {pendingDepositsCount}
+          </span>
+        </div>
+
+        {walletDeposits.length === 0 ? (
+          <p className="py-6 text-center text-xs text-ink-muted">هنوز درخواست شارژ کارت‌به‌کارت کیف پول ثبت نشده است.</p>
+        ) : (
+          <div className="divide-y divide-line text-xs">
+            {walletDeposits.map((d) => (
+              <div key={d.id} className="flex flex-col justify-between gap-4 py-4 lg:flex-row lg:items-center">
+                <div className="flex items-start gap-3">
+                  {d.receiptImageUrl ? (
+                    <a href={d.receiptImageUrl} target="_blank" rel="noreferrer" className="group relative shrink-0">
+                      <img
+                        src={d.receiptImageUrl}
+                        alt="رسید شارژ کیف پول"
+                        className="h-20 w-20 rounded-xl border-2 border-emerald-200 object-cover shadow-soft transition group-hover:scale-105"
+                      />
+                      <span className="absolute bottom-1 left-1 rounded bg-scania-deep/85 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        بزرگ‌نمایی
+                      </span>
+                    </a>
+                  ) : (
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-surface-canvas text-center text-[10px] text-ink-muted">
+                      بدون تصویر
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="text-sm">{d.user.fullName}</strong>
+                      <a href={`tel:${d.user.phone}`} dir="ltr" className="font-mono text-scania-blue hover:underline">
+                        {d.user.phone}
+                      </a>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          d.status === 'VERIFIED'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : d.status === 'FAILED'
+                              ? 'bg-red-100 text-scania-red'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {d.status === 'VERIFIED'
+                          ? 'تأیید و شارژ شد'
+                          : d.status === 'FAILED'
+                            ? 'رد شد'
+                            : 'در انتظار تأیید'}
+                      </span>
+                    </div>
+                    <div className="font-bold text-scania-navy tabular-nums">
+                      مبلغ: {Number(d.amountToman).toLocaleString('fa-IR')} تومان{' '}
+                      <span className="text-[11px] text-ink-muted">
+                        (معادل {(Number(d.amountToman) * 10).toLocaleString('fa-IR')} ریال)
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-ink-muted">
+                      ۴ رقم آخر کارت / کد پیگیری: <strong dir="ltr" className="font-mono">{d.refId || '—'}</strong> ·{' '}
+                      {new Date(d.createdAt).toLocaleString('fa-IR')}
+                    </div>
+                  </div>
+                </div>
+
+                {d.status === 'INITIATED' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      value={notes[d.id] || ''}
+                      onChange={(e) => setNotes({ ...notes, [d.id]: e.target.value })}
+                      placeholder="یادداشت مدیر (اختیاری)..."
+                      className="w-44 rounded-xl border border-line bg-white px-3 py-1.5 text-xs text-ink"
+                    />
+                    <button
+                      type="button"
+                      disabled={busyId === d.id}
+                      onClick={() => reviewDeposit(d.id, true)}
+                      className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      تأیید و شارژ کیف پول ✓
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === d.id}
+                      onClick={() => reviewDeposit(d.id, false)}
+                      className="rounded-xl bg-red-50 px-3.5 py-1.5 text-xs font-extrabold text-scania-red hover:bg-scania-red hover:text-white disabled:opacity-50"
+                    >
+                      رد رسید ✕
+                    </button>
+                  </div>
                 )}
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 2. Customer Withdrawal Requests (IBAN) */}
+      <div className={`rounded-2xl border p-5 shadow-soft ${cardCls}`}>
+        <h2 className="mb-4 text-sm font-black">💸 درخواست‌های برداشت کیف پول (شبا) ({withdrawals.length})</h2>
+        {withdrawals.length === 0 ? (
+          <p className="py-6 text-center text-xs text-ink-muted">درخواست برداشتی ثبت نشده است.</p>
+        ) : (
+          <div className="divide-y divide-line text-xs">
+            {withdrawals.map((w) => (
+              <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                <div>
+                  <strong>{w.accountHolder}</strong> —{' '}
+                  <strong className="font-mono text-scania-blue">{Number(w.amountToman).toLocaleString('fa-IR')} تومان</strong>{' '}
+                  <span className="text-[11px] text-ink-muted">
+                    ({(Number(w.amountToman) * 10).toLocaleString('fa-IR')} ریال)
+                  </span>
+                  <div dir="ltr" className="mt-0.5 font-mono text-[11px] text-ink-muted">{w.iban}</div>
+                  <div className="text-[11px] text-ink-muted">{w.user.fullName} ({w.user.phone})</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-scania-ice px-2.5 py-0.5 text-[10px] font-bold text-scania-blue">{w.status}</span>
+                  {w.status === 'PENDING' && (
+                    <>
+                      <button type="button" onClick={() => review(w.id, 'PAID')} className="rounded-lg bg-emerald-600 px-3 py-1 font-bold text-white">تایید واریز</button>
+                      <button type="button" onClick={() => review(w.id, 'REJECTED')} className="rounded-lg bg-scania-red px-3 py-1 font-bold text-white">رد و بازگشت وجه</button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
