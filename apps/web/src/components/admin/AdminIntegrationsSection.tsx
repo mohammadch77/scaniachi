@@ -805,6 +805,18 @@ export function AdminTelegramBotManager({
             className={`${inputCls} font-mono`}
           />
         </div>
+        <div className="sm:col-span-2">
+          <label className="mb-1 block text-[11px] font-bold text-ink-soft">
+            آدرس پروکسی API تلگرام — Cloudflare Worker URL (برای عبور از فیلترینگ سرور ایران؛ اختیاری)
+          </label>
+          <input
+            dir="ltr"
+            value={cfg.apiBaseUrl || ''}
+            onChange={(e) => setCfg({ ...cfg, apiBaseUrl: e.target.value })}
+            placeholder="مثلاً: https://scaniachi-tg.your-subdomain.workers.dev (خالی = https://api.telegram.org)"
+            className={`${inputCls} font-mono`}
+          />
+        </div>
       </div>
 
       <div className="rounded-2xl border border-line bg-surface-canvas p-4 space-y-2.5">

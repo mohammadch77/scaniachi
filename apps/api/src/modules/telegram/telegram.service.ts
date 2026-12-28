@@ -19,6 +19,7 @@ export interface TelegramBotConfig {
   botToken: string;
   botUsername: string;
   adminChatIds: string;
+  apiBaseUrl?: string;
   notifyOnOrder: boolean;
   notifyOnReceipt: boolean;
   notifyOnMissingPart: boolean;
@@ -46,7 +47,31 @@ export class TelegramService {
       ...val,
       botToken: (val.botToken || process.env.TELEGRAM_BOT_TOKEN || '').trim(),
       adminChatIds: (val.adminChatIds || process.env.TELEGRAM_ADMIN_CHAT_IDS || '').trim(),
+      apiBaseUrl: (val.apiBaseUrl || process.env.TELEGRAM_API_BASE_URL || '').trim(),
     };
+  }
+
+  private resolveApiBase(cfg: TelegramBotConfig): string {
+    const raw = (cfg.apiBaseUrl || '').trim().replace(/\/+$/, '');
+    if (!raw) return 'https://api.telegram.org';
+    try {
+      const u = new URL(raw);
+      const host = u.hostname.toLowerCase();
+      if (
+        (u.protocol !== 'https:' && u.protocol !== 'http:') ||
+        host === 'localhost' ||
+        host.startsWith('127.') ||
+        host.startsWith('10.') ||
+        host.startsWith('192.168.') ||
+        host.startsWith('169.254.') ||
+        host === '::1'
+      ) {
+        return 'https://api.telegram.org';
+      }
+      return `${u.origin}${u.pathname}`.replace(/\/+$/, '');
+    } catch {
+      return 'https://api.telegram.org';
+    }
   }
 
   private parseChatIds(raw: string): string[] {
@@ -72,10 +97,11 @@ export class TelegramService {
       this.logger.debug(`[TG DRY-RUN -> ${chatId}] ${text.replace(/\n/g, ' | ')}`);
       return { ok: false, error: 'توکن ربات تلگرام (Bot Token) تنظیم نشده است.' };
     }
+    const apiBase = this.resolveApiBase(cfg);
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 9000);
-      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      const res = await fetch(`${apiBase}/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
@@ -88,8 +114,15 @@ export class TelegramService {
       }
       return { ok: true };
     } catch (err) {
-      this.logger.warn(`Telegram sendMessage failed: ${String(err)}`);
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      this.logger.warn(`Telegram sendMessage failed (${apiBase}): ${String(err)}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.toLowerCase().includes('abort')) {
+        return {
+          ok: false,
+          error: `اتصال به ${apiBase} با تایم‌اوت مواجه شد (فیلترینگ سرور ایران). لطفاً آدرس Cloudflare Worker را در فیلد «آدرس پروکسی API تلگرام» وارد کنید.`,
+        };
+      }
+      return { ok: false, error: msg };
     }
   }
 
@@ -104,9 +137,10 @@ export class TelegramService {
     if (!cfg.enabled && !overrideToken) return { ok: false, error: 'ربات تلگرام غیرفعال است.' };
     if (!token) return { ok: false, error: 'توکن ربات تلگرام تنظیم نشده است.' };
 
+    const apiBase = this.resolveApiBase(cfg);
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 14000);
+      const timeout = setTimeout(() => controller.abort(), 18000);
       let res: Response;
 
       // If local uploaded file (/uploads/xxx.jpg), upload binary directly via multipart FormData
@@ -123,13 +157,13 @@ export class TelegramService {
         fd.append('parse_mode', 'HTML');
         fd.append('photo', new Blob([fileBuf], { type: mime }), fileName);
 
-        res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+        res = await fetch(`${apiBase}/bot${token}/sendPhoto`, {
           method: 'POST',
           body: fd,
           signal: controller.signal,
         });
       } else {
-        res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+        res = await fetch(`${apiBase}/bot${token}/sendPhoto`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

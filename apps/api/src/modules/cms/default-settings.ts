@@ -240,6 +240,7 @@ export const DEFAULT_SITE_SETTINGS = {
     botToken: '',
     botUsername: '@scaniachi_bot',
     adminChatIds: '6359419211',
+    apiBaseUrl: '',
     notifyOnOrder: true,
     notifyOnReceipt: true,
     notifyOnMissingPart: true,
@@ -265,6 +266,7 @@ export function sanitizePublicSettings(settings: SiteSettingsMap): SiteSettingsM
       ...settings.telegramBot,
       botToken: '',
       adminChatIds: '',
+      apiBaseUrl: '',
     },
   };
 }

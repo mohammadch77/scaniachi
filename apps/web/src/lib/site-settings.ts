@@ -208,6 +208,7 @@ export interface SiteSettingsMap {
     botToken: string;
     botUsername: string;
     adminChatIds: string;
+    apiBaseUrl?: string;
     notifyOnOrder: boolean;
     notifyOnReceipt: boolean;
     notifyOnMissingPart: boolean;
@@ -463,6 +464,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
     botToken: '',
     botUsername: '@scaniachi_bot',
     adminChatIds: '6359419211',
+    apiBaseUrl: '',
     notifyOnOrder: true,
     notifyOnReceipt: true,
     notifyOnMissingPart: true,
