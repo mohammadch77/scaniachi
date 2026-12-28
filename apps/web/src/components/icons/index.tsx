@@ -149,3 +149,27 @@ export function BrandTelegramIcon({ size = 22, className = '' }: { size?: number
     </svg>
   );
 }
+
+/** Authentic Neshan Map & Navigation Emblem SVG (100% bundled, zero external CDN) */
+export function BrandNeshanIcon({ size = 22, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="32" height="32" rx="8" fill="#1C69FF" />
+      <path
+        d="M16 5.5C11.305 5.5 7.5 9.305 7.5 14c0 5.65 6.84 11.53 8.03 12.5a.75.75 0 0 0 .94 0C17.66 25.53 24.5 19.65 24.5 14c0-4.695-3.805-8.5-8.5-8.5Z"
+        fill="#FFFFFF"
+      />
+      <path
+        d="M16 9.3 19.7 17.5 16 15.85 12.3 17.5 16 9.3Z"
+        fill="#1C69FF"
+      />
+    </svg>
+  );
+}

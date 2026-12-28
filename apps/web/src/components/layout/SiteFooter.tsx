@@ -6,6 +6,7 @@ import { SITE_BRAND } from '@scaniachi/shared';
 import {
   AppIcon,
   BrandInstagramIcon,
+  BrandNeshanIcon,
   BrandTelegramIcon,
   BrandWhatsAppIcon,
 } from '@/components/icons';
@@ -21,6 +22,10 @@ export function SiteFooter() {
   const ft = settings.footer;
   const fc = settings.floatingContact;
   const address = isEn ? settings.contactPage.addressEn : settings.contactPage.addressFa;
+  const neshanUrl = settings.contactPage.neshanUrl?.trim() || 'https://neshan.org/maps/@36.2248,59.6552,15z';
+  const neshanLabel = isEn
+    ? settings.contactPage.neshanLabelEn || 'Find Us on Neshan Map'
+    : settings.contactPage.neshanLabelFa || 'نشانی ما در نشان';
 
   const primaryPhone = phones[0]?.number || '09153441442';
   const waPhone = (fc?.whatsappNumber || primaryPhone).replace(/\D/g, '').replace(/^0/, '');
@@ -130,6 +135,20 @@ export function SiteFooter() {
                     {ig?.handle || SITE_BRAND.instagramHandle}
                   </a>
                 </li>
+                {neshanUrl && (
+                  <li className="pt-1.5">
+                    <a
+                      href={neshanUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2.5 rounded-xl border border-blue-400/35 bg-white/10 px-3 py-2 text-xs font-extrabold text-white shadow-soft transition hover:border-blue-300 hover:bg-white/20"
+                    >
+                      <BrandNeshanIcon size={22} className="shrink-0 rounded-md shadow-xs" />
+                      <span>{neshanLabel}</span>
+                      <span className="text-[10px] text-blue-200">↗</span>
+                    </a>
+                  </li>
+                )}
               </ul>
             </div>
           </div>

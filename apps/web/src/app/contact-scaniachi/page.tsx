@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { SITE_BRAND } from '@scaniachi/shared';
-import { AppIcon, BrandInstagramIcon, BrandTelegramIcon } from '@/components/icons';
+import { AppIcon, BrandInstagramIcon, BrandNeshanIcon, BrandTelegramIcon } from '@/components/icons';
 import { useStore } from '@/context/store-context';
 
 export default function ContactScaniachiPage() {
@@ -11,6 +11,8 @@ export default function ContactScaniachiPage() {
   const phones = (settings.phones?.length ? settings.phones : SITE_BRAND.phones).filter((p) => p.number?.trim());
   const tg = settings.socialBanners.telegram;
   const ig = settings.socialBanners.instagram;
+  const neshanUrl = c.neshanUrl?.trim() || 'https://neshan.org/maps/@36.2248,59.6552,15z';
+  const neshanLabel = isEn ? c.neshanLabelEn || 'Find Us on Neshan Map' : c.neshanLabelFa || 'نشانی ما در نشان';
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
@@ -76,12 +78,45 @@ export default function ContactScaniachiPage() {
               <BrandInstagramIcon size={21} />
             </span>
           </a>
+
+          {neshanUrl && (
+            <a
+              href={neshanUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between rounded-panel border border-blue-200 bg-blue-50/60 p-5 transition hover:border-[#1C69FF] hover:bg-blue-50"
+            >
+              <div>
+                <span className="block text-xs font-bold text-[#1C69FF]">
+                  {isEn ? 'Direct Navigation (Neshan)' : 'مسیریابی مستقیم روی نقشه نشان'}
+                </span>
+                <strong className="mt-0.5 block text-sm font-black text-scania-navy">
+                  {neshanLabel} ↗
+                </strong>
+              </div>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white shadow-soft ring-1 ring-blue-100">
+                <BrandNeshanIcon size={28} />
+              </span>
+            </a>
+          )}
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-3 rounded-panel border border-line bg-surface-canvas p-4 text-xs text-ink-soft sm:grid-cols-2">
           <div>
-            <strong className="mb-1 block text-scania-navy">{isEn ? 'Address:' : 'نشانی:'}</strong>
-            {isEn ? c.addressEn : c.addressFa}
+            <strong className="mb-1 block text-scania-navy">{isEn ? 'Address:' : 'نشانی فروشگاه و انبار:'}</strong>
+            <p>{isEn ? c.addressEn : c.addressFa}</p>
+            {neshanUrl && (
+              <a
+                href={neshanUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2.5 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#1C69FF] shadow-xs transition hover:border-[#1C69FF] hover:bg-[#1C69FF] hover:text-white"
+              >
+                <BrandNeshanIcon size={18} />
+                <span>{neshanLabel}</span>
+                <span>↗</span>
+              </a>
+            )}
           </div>
           <div>
             <strong className="mb-1 block text-scania-navy">{isEn ? 'Working Hours:' : 'ساعات پاسخ‌گویی:'}</strong>

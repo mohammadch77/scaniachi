@@ -729,6 +729,47 @@ export function SiteSettingsManager({ initialSettings, cardCls, onSaved, showToa
                 <label className={labelCls}>ساعات پاسخ‌گویی (فارسی)</label>
                 <input value={s.contactPage.workHoursFa} onChange={(e) => setS({ ...s, contactPage: { ...s.contactPage, workHoursFa: e.target.value } })} className={inputCls} />
               </div>
+
+              <div className="rounded-xl border border-blue-200 bg-scania-ice/60 p-3.5 space-y-2.5">
+                <div>
+                  <strong className="block text-xs font-black text-scania-navy">لوکیشن و لینک مسیریابی نقشه نشان (فوتر و صفحه‌ی تماس با ما)</strong>
+                  <span className="text-[11px] text-ink-muted">
+                    لینک اشتراک‌گذاری (Share) مکان مغازه را از اپلیکیشن نشان کپی و اینجا قرار دهید؛ دکمه‌ی «نشانی ما در نشان» در فوتر و صفحه‌ی تماس با ما به این لینک متصل می‌شود.
+                  </span>
+                </div>
+                <div>
+                  <label className={labelCls}>لینک اشتراک‌گذاری نشان (Neshan Share URL)</label>
+                  <input
+                    dir="ltr"
+                    value={s.contactPage.neshanUrl || ''}
+                    onChange={(e) => setS({ ...s, contactPage: { ...s.contactPage, neshanUrl: e.target.value } })}
+                    placeholder="https://nshn.ir/..."
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div>
+                    <label className={labelCls}>عنوان دکمه نشان (فارسی)</label>
+                    <input
+                      value={s.contactPage.neshanLabelFa || ''}
+                      onChange={(e) => setS({ ...s, contactPage: { ...s.contactPage, neshanLabelFa: e.target.value } })}
+                      placeholder="نشانی ما در نشان"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Neshan Button Label (EN)</label>
+                    <input
+                      dir="ltr"
+                      value={s.contactPage.neshanLabelEn || ''}
+                      onChange={(e) => setS({ ...s, contactPage: { ...s.contactPage, neshanLabelEn: e.target.value } })}
+                      placeholder="Find Us on Neshan Map"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="border-t border-line pt-3 space-y-2">
                 <label className={labelCls}>English Contact Details (برای نسخه‌ی انگلیسی سایت)</label>
                 <input dir="ltr" value={s.contactPage.titleEn} onChange={(e) => setS({ ...s, contactPage: { ...s.contactPage, titleEn: e.target.value } })} placeholder="Contact Title (EN)" className={inputCls} />

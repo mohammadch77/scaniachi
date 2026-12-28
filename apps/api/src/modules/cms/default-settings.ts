@@ -181,6 +181,9 @@ export const DEFAULT_SITE_SETTINGS = {
     addressEn: 'Torogh Industrial Town, Pisheh St., Corner of Pisheh 4',
     workHoursFa: 'شنبه تا پنج‌شنبه: ۹ صبح تا ۷ عصر (پاسخ‌گویی تلفنی و تلگرام)',
     workHoursEn: 'Saturday – Thursday: 9:00 AM – 7:00 PM',
+    neshanUrl: 'https://neshan.org/maps/@36.2248,59.6552,15z',
+    neshanLabelFa: 'نشانی ما در نشان',
+    neshanLabelEn: 'Find Us on Neshan Map',
   },
   footer: {
     logoUrl: '/images/brand/logo-wordmark.jpg',
