@@ -9,10 +9,21 @@ import type { FxLogItem } from './AdminOverviewSection';
 /* ============================================================================
  * 1. CARD-TO-CARD SETTINGS & RECEIPT REVIEW MANAGER
  * ============================================================================ */
+export interface AdminWalletDepositRow {
+  id: string;
+  amountToman: number;
+  refId?: string | null;
+  receiptImageUrl?: string | null;
+  status: 'INITIATED' | 'VERIFIED' | 'FAILED' | 'REFUNDED';
+  createdAt: string;
+  user: { id: string; fullName: string; phone: string };
+}
+
 export function AdminCardToCardManager({
   initialConfig,
   initialShipping,
   orders,
+  walletDeposits = [],
   cardCls,
   onSaved,
   showToast,
@@ -20,6 +31,7 @@ export function AdminCardToCardManager({
   initialConfig: SiteSettingsMap['cardToCard'];
   initialShipping: SiteSettingsMap['shippingConfig'];
   orders: AdminOrderRow[];
+  walletDeposits?: AdminWalletDepositRow[];
   cardCls: string;
   onSaved: () => void;
   showToast: (msg: string) => void;
@@ -100,6 +112,26 @@ export function AdminCardToCardManager({
         onSaved();
       } else {
         showToast('خطا در ثبت تصمیم روی رسید');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function reviewWalletDeposit(depositId: string, approve: boolean) {
+    setBusyId(depositId);
+    try {
+      const res = await fetch(`${API_BASE}/admin/wallet/deposits/${depositId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ approve, adminNote: notes[depositId] || undefined }),
+      });
+      if (res.ok) {
+        showToast(approve ? 'رسید شارژ کیف پول تأیید و مبلغ به کیف پول کاربر اضافه شد!' : 'رسید شارژ کیف پول رد شد.');
+        onSaved();
+      } else {
+        showToast('خطا در بررسی رسید شارژ کیف پول');
       }
     } finally {
       setBusyId(null);
@@ -411,6 +443,106 @@ export function AdminCardToCardManager({
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      {/* Wallet Card-to-Card Deposit Receipts Approval Queue */}
+      <div className={`rounded-hero border p-5 shadow-soft ${cardCls}`}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-sm font-black">رسیدهای شارژ کیف پول کارت‌به‌کارت ({walletDeposits.length})</h2>
+          <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold text-amber-800">
+            در انتظار تأیید: {walletDeposits.filter((d) => d.status === 'INITIATED').length}
+          </span>
+        </div>
+
+        {walletDeposits.length === 0 ? (
+          <p className="py-6 text-center text-xs text-ink-muted">هنوز درخواست شارژ کارت‌به‌کارت کیف پول ثبت نشده است.</p>
+        ) : (
+          <div className="divide-y divide-line">
+            {walletDeposits.map((d) => (
+              <div key={d.id} className="flex flex-col justify-between gap-4 py-4 lg:flex-row lg:items-center">
+                <div className="flex items-start gap-3">
+                  {d.receiptImageUrl ? (
+                    <a href={d.receiptImageUrl} target="_blank" rel="noreferrer" className="group relative shrink-0">
+                      <img
+                        src={d.receiptImageUrl}
+                        alt="رسید شارژ کیف پول"
+                        className="h-20 w-20 rounded-xl border-2 border-emerald-200 object-cover shadow-soft transition group-hover:scale-105"
+                      />
+                      <span className="absolute bottom-1 left-1 rounded bg-scania-deep/85 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        بزرگ‌نمایی
+                      </span>
+                    </a>
+                  ) : (
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-surface-canvas text-center text-[10px] text-ink-muted">
+                      بدون تصویر
+                    </div>
+                  )}
+
+                  <div className="space-y-1 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong>{d.user.fullName}</strong>
+                      <a href={`tel:${d.user.phone}`} dir="ltr" className="font-mono text-scania-blue hover:underline">
+                        {d.user.phone}
+                      </a>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          d.status === 'VERIFIED'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : d.status === 'FAILED'
+                              ? 'bg-red-100 text-scania-red'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {d.status === 'VERIFIED'
+                          ? 'تأیید و شارژ شد'
+                          : d.status === 'FAILED'
+                            ? 'رد شد'
+                            : 'در انتظار تأیید'}
+                      </span>
+                    </div>
+                    <div className="font-bold text-scania-navy tabular-nums">
+                      مبلغ: {Number(d.amountToman).toLocaleString('fa-IR')} تومان{' '}
+                      <span className="text-[11px] text-ink-muted">
+                        ({(Number(d.amountToman) * 10).toLocaleString('fa-IR')} ریال)
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-ink-muted">
+                      ۴ رقم آخر کارت / کد پیگیری: <strong dir="ltr" className="font-mono">{d.refId || '—'}</strong> ·{' '}
+                      {new Date(d.createdAt).toLocaleString('fa-IR')}
+                    </div>
+                  </div>
+                </div>
+
+                {d.status === 'INITIATED' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      value={notes[d.id] || ''}
+                      onChange={(e) => setNotes({ ...notes, [d.id]: e.target.value })}
+                      placeholder="یادداشت مدیر (اختیاری)..."
+                      className="w-44 rounded-xl border border-line bg-white px-3 py-1.5 text-xs text-ink"
+                    />
+                    <button
+                      type="button"
+                      disabled={busyId === d.id}
+                      onClick={() => reviewWalletDeposit(d.id, true)}
+                      className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      تأیید و شارژ کیف پول ✓
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === d.id}
+                      onClick={() => reviewWalletDeposit(d.id, false)}
+                      className="rounded-xl bg-red-50 px-3.5 py-1.5 text-xs font-extrabold text-scania-red hover:bg-scania-red hover:text-white disabled:opacity-50"
+                    >
+                      رد رسید ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </div>

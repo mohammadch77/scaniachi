@@ -23,18 +23,41 @@ export class RequestWithdrawalDto {
   accountHolder: string;
 }
 
+export class SubmitWalletCardToCardDto {
+  @IsInt()
+  @Min(100000, { message: 'حداقل مبلغ شارژ کیف پول ۱۰۰٬۰۰۰ تومان است.' })
+  @Max(500000000)
+  amountToman: number;
+
+  @IsString()
+  @Length(5, 500, { message: 'تصویر رسید کارت‌به‌کارت الزامی است.' })
+  receiptImageUrl: string;
+
+  @IsString()
+  @Length(4, 100, { message: 'وارد کردن ۴ رقم آخر کارت واریزی یا کد پیگیری الزامی است.' })
+  refCode: string;
+}
+
+export class ReviewWalletDepositDto {
+  @IsOptional()
+  @IsString()
+  @Length(0, 280)
+  adminNote?: string;
+}
+
 export class AdminAdjustWalletDto {
   @IsUUID()
   userId: string;
 
+  @IsOptional()
   @IsEnum(WalletTxType)
-  txType: WalletTxType;
+  txType?: WalletTxType;
 
   @IsInt()
   amountToman: number; // Positive = credit, Negative = debit
 
   @IsString()
-  @Length(4, 280, { message: 'ثبت دلیل تغییر کیف پول الزامی است.' })
+  @Length(2, 280, { message: 'ثبت دلیل تغییر کیف پول (حداقل ۲ کاراکتر) الزامی است.' })
   reason: string;
 
   @IsOptional()

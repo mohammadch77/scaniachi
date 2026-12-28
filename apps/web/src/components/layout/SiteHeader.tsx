@@ -27,6 +27,7 @@ export function SiteHeader() {
     fx,
     settings,
     categories: ctxCategories,
+    user,
     cartCount,
   } = useStore();
   const [query, setQuery] = useState('');
@@ -219,14 +220,26 @@ export function SiteHeader() {
               )}
             </Link>
 
-            <Link
-              href="/auth"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-scania-blue px-3 text-[11px] font-extrabold text-white shadow-soft transition hover:bg-scania-blueHover sm:px-4 sm:text-xs"
-            >
-              <AppIcon name="user" size={14} />
-              <span className="hidden sm:inline">{isEn ? 'Login / Register' : 'ورود / عضویت'}</span>
-              <span className="sm:hidden">{isEn ? 'Login' : 'ورود'}</span>
-            </Link>
+            {user ? (
+              <Link
+                href="/account"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-scania-navy px-3 text-[11px] font-extrabold text-white shadow-soft transition hover:bg-scania-blue sm:px-4 sm:text-xs"
+                title={user.fullName}
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                <AppIcon name="user" size={14} className="shrink-0" />
+                <span className="max-w-[95px] truncate sm:max-w-[150px]">{user.fullName}</span>
+              </Link>
+            ) : (
+              <Link
+                href="/auth"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-scania-blue px-3 text-[11px] font-extrabold text-white shadow-soft transition hover:bg-scania-blueHover sm:px-4 sm:text-xs"
+              >
+                <AppIcon name="user" size={14} />
+                <span className="hidden sm:inline">{isEn ? 'Login / Register' : 'ورود / عضویت'}</span>
+                <span className="sm:hidden">{isEn ? 'Login' : 'ورود'}</span>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -358,7 +371,7 @@ export function SiteHeader() {
         </Link>
         <Link href="/account" className="flex flex-col items-center gap-0.5 hover:text-scania-blue">
           <AppIcon name="user" size={18} />
-          <span>{isEn ? 'Account' : 'حساب'}</span>
+          <span className="max-w-[60px] truncate">{user ? user.fullName.split(' ')[0] : isEn ? 'Account' : 'حساب'}</span>
         </Link>
       </nav>
     </>

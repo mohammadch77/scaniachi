@@ -354,12 +354,13 @@ export class OrdersService {
       },
     });
 
+    const addr = (order.addressSnapshotJson || {}) as Record<string, string>;
     const itemsSummary = order.items.map((i) => `${i.titleFa} ×${i.quantity}`).join('، ');
     this.telegram
       .notifyPaymentReceipt({
         orderNumber: order.orderNumber,
-        customerName: order.user.fullName,
-        phone: order.user.phone,
+        customerName: addr.recipientName || order.user.fullName,
+        phone: addr.recipientPhone || order.user.phone,
         amountToman: order.payableToman,
         receiptImageUrl: body.receiptImageUrl.trim(),
         refCode: body.refCode?.trim() || null,

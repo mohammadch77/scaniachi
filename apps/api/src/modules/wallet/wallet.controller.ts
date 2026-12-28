@@ -6,6 +6,7 @@ import {
   RequestDepositDto,
   RequestWithdrawalDto,
   ReviewWithdrawalDto,
+  SubmitWalletCardToCardDto,
 } from './wallet.dto';
 import {
   AuthUserPayload,
@@ -40,6 +41,15 @@ export class WalletController {
     return this.wallet.verifyDeposit(user.sub, body.authority, body.refId);
   }
 
+  @Post('wallet/deposit/card-to-card')
+  @UseGuards(JwtAuthGuard)
+  submitCardToCardDeposit(
+    @CurrentUser() user: AuthUserPayload,
+    @Body() dto: SubmitWalletCardToCardDto,
+  ) {
+    return this.wallet.submitCardToCardDeposit(user.sub, dto);
+  }
+
   @Post('wallet/withdrawals')
   @UseGuards(JwtAuthGuard)
   requestWithdrawal(@CurrentUser() user: AuthUserPayload, @Body() dto: RequestWithdrawalDto) {
@@ -64,9 +74,27 @@ export class WalletController {
     return this.wallet.reviewWithdrawal(admin.sub, id, dto);
   }
 
+  @Get('admin/wallet/deposits')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  listWalletDeposits() {
+    return this.wallet.listWalletDepositsForAdmin();
+  }
+
+  @Post('admin/wallet/deposits/:id/review')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  reviewWalletDeposit(
+    @CurrentUser() admin: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() body: { approve: boolean; adminNote?: string },
+  ) {
+    return this.wallet.reviewWalletDeposit(admin.sub, id, body);
+  }
+
   @Post('admin/wallet/adjust')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
   adjustWallet(@CurrentUser() admin: AuthUserPayload, @Body() dto: AdminAdjustWalletDto) {
     return this.wallet.adminAdjustWallet(admin.sub, dto);
   }

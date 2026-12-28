@@ -38,6 +38,7 @@ import {
   AdminCardToCardManager,
   AdminFxSourceManager,
   AdminTelegramBotManager,
+  type AdminWalletDepositRow,
 } from '@/components/admin/AdminIntegrationsSection';
 
 type AdminTab =
@@ -86,6 +87,7 @@ export default function AdminDashboardPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [missingParts, setMissingParts] = useState<AdminMissingPartRow[]>([]);
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawalRow[]>([]);
+  const [walletDeposits, setWalletDeposits] = useState<AdminWalletDepositRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogRow[]>([]);
   const [fxLogs, setFxLogs] = useState<FxLogItem[]>([]);
 
@@ -126,13 +128,14 @@ export default function AdminDashboardPage() {
         }
       }
 
-      const [pRes, cRes, oRes, uRes, mRes, wRes, sRes, bcRes, bpRes, coRes, alRes, flRes] = await Promise.all([
+      const [pRes, cRes, oRes, uRes, mRes, wRes, wdRes, sRes, bcRes, bpRes, coRes, alRes, flRes] = await Promise.all([
         fetch(`${API_BASE}/admin/products`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/categories`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/orders`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/users`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/missing-parts`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/wallet/withdrawals`, { credentials: 'include' }),
+        fetch(`${API_BASE}/admin/wallet/deposits`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/settings`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/blog/categories`, { credentials: 'include' }),
         fetch(`${API_BASE}/admin/blog/posts`, { credentials: 'include' }),
@@ -150,6 +153,7 @@ export default function AdminDashboardPage() {
       if (uRes.ok) setUsers(await uRes.json());
       if (mRes.ok) setMissingParts(await mRes.json());
       if (wRes.ok) setWithdrawals(await wRes.json());
+      if (wdRes.ok) setWalletDeposits(await wdRes.json());
       if (sRes.ok) setSiteSettings(mergeSiteSettings(await sRes.json()));
       if (bcRes.ok) setBlogCategories(await bcRes.json());
       if (bpRes.ok) setBlogPosts(await bpRes.json());
@@ -325,7 +329,9 @@ export default function AdminDashboardPage() {
 
   const cardCls = dark ? 'border-slate-800 bg-slate-900 text-slate-100' : 'border-line bg-white text-ink';
 
-  const pendingReceiptsCount = orders.filter((o) => o.status === 'AWAITING_RECEIPT_REVIEW').length;
+  const pendingReceiptsCount =
+    orders.filter((o) => o.status === 'AWAITING_RECEIPT_REVIEW').length +
+    walletDeposits.filter((d) => d.status === 'INITIATED').length;
   const regularUsersCount = users.filter((u) => u.role !== 'ADMIN' && u.role !== 'STAFF').length;
   const staffUsersCount = users.filter((u) => u.role === 'ADMIN' || u.role === 'STAFF').length;
 
@@ -779,6 +785,7 @@ export default function AdminDashboardPage() {
               initialConfig={siteSettings.cardToCard}
               initialShipping={siteSettings.shippingConfig}
               orders={orders}
+              walletDeposits={walletDeposits}
               cardCls={cardCls}
               onSaved={loadAll}
               showToast={showToast}

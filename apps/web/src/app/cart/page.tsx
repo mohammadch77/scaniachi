@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { formatMoney } from '@scaniachi/shared';
 import { AppIcon } from '@/components/icons';
@@ -25,6 +25,7 @@ export default function CartPage() {
     isEn,
     fx,
     settings,
+    user,
     updateQty,
     removeFromCart,
     clearCart,
@@ -48,6 +49,19 @@ export default function CartPage() {
     fullAddress: '',
     preferredCarrier: '',
   });
+
+  // Auto-fill recipient details & last saved address when customer is logged in
+  useEffect(() => {
+    if (!user) return;
+    setAddress((prev) => ({
+      recipientName: prev.recipientName || user.lastAddress?.recipientName || user.fullName || '',
+      recipientPhone: prev.recipientPhone || user.lastAddress?.recipientPhone || user.phone || '',
+      province: prev.province || user.lastAddress?.province || '',
+      city: prev.city || user.lastAddress?.city || '',
+      fullAddress: prev.fullAddress || user.lastAddress?.fullAddress || '',
+      preferredCarrier: prev.preferredCarrier || user.lastAddress?.preferredCarrier || '',
+    }));
+  }, [user]);
   const [customerNote, setCustomerNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<CreatedOrderState | null>(null);

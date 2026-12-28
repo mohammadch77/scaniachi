@@ -11,6 +11,26 @@ export interface CartEntry {
   quantity: number;
 }
 
+export interface AuthUserProfile {
+  id: string;
+  phone: string;
+  email?: string | null;
+  fullName: string;
+  role: string;
+  isPartnerApproved: boolean;
+  partnerCompanyName?: string | null;
+  loyaltyPoints: number;
+  walletBalanceToman: number;
+  lastAddress?: {
+    recipientName: string;
+    recipientPhone: string;
+    province: string;
+    city: string;
+    fullAddress: string;
+    preferredCarrier?: string | null;
+  } | null;
+}
+
 interface StoreContextValue {
   currency: CurrencyCode;
   setCurrency: (c: CurrencyCode) => void;
@@ -20,6 +40,9 @@ interface StoreContextValue {
   fx: FxRatesSnapshot;
   settings: SiteSettingsMap;
   categories: CategoryDto[];
+  user: AuthUserProfile | null;
+  refreshUser: () => Promise<void>;
+  logout: () => Promise<void>;
   cart: CartEntry[];
   cartCount: number;
   cartSubtotalToman: number;
@@ -49,9 +72,32 @@ export function StoreProvider({
   const [currency, setCurrency] = useState<CurrencyCode>('IRT');
   const [locale, setLocale] = useState<LocaleCode>('fa');
   const [fx, setFx] = useState<FxRatesSnapshot>(initialFx);
+  const [user, setUser] = useState<AuthUserProfile | null>(null);
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const refreshUser = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/me`, { credentials: 'include' });
+      if (res.ok) {
+        setUser((await res.json()) as AuthUserProfile);
+      } else {
+        setUser(null);
+      }
+    } catch {
+      setUser(null);
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await fetch(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' });
+    } catch {
+      // Ignore network errors on logout
+    }
+    setUser(null);
+  };
 
   useEffect(() => {
     fetch(`${API_BASE}/fx/rates`)
@@ -60,6 +106,7 @@ export function StoreProvider({
         if (d?.snapshot?.USD) setFx(d.snapshot);
       })
       .catch(() => {});
+    refreshUser();
   }, []);
 
   useEffect(() => {
@@ -148,6 +195,9 @@ export function StoreProvider({
       fx,
       settings,
       categories,
+      user,
+      refreshUser,
+      logout,
       cart,
       cartCount: cart.reduce((acc, i) => acc + i.quantity, 0),
       cartSubtotalToman: cart.reduce((acc, i) => acc + i.product.priceToman * i.quantity, 0),
@@ -160,7 +210,7 @@ export function StoreProvider({
       toastMessage,
       showToast,
     }),
-    [currency, locale, fx, settings, categories, cart, authModalOpen, toastMessage],
+    [currency, locale, fx, settings, categories, user, cart, authModalOpen, toastMessage],
   );
 
   return (

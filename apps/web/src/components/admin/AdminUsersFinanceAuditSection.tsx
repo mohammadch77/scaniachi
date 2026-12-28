@@ -252,14 +252,15 @@ export function AdminUsersManager({
         credentials: 'include',
         body: JSON.stringify({
           userId: selectedId,
-          txType: walletDirection === 'CREDIT' ? 'ADMIN_CREDIT' : 'ADMIN_DEBIT',
+          txType: 'ADMIN_ADJUSTMENT',
           amountToman: signedAmount,
           reason: walletReason.trim() || (walletDirection === 'CREDIT' ? 'شارژ دستی توسط مدیر' : 'کسر دستی توسط مدیر'),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.message || 'خطا در تغییر موجودی کیف پول');
+        const msg = Array.isArray(data.message) ? data.message[0] : data.message;
+        showToast(msg || 'خطا در تغییر موجودی کیف پول');
         return;
       }
       setWalletAmount('');
@@ -598,6 +599,9 @@ export function AdminUsersManager({
                           <strong className="mt-1 block font-mono text-2xl font-black text-emerald-800">
                             {Number(detail.walletBalanceToman).toLocaleString('fa-IR')} تومان
                           </strong>
+                          <span className="mt-0.5 block font-mono text-[11px] font-bold text-emerald-700/90">
+                            معادل {(Number(detail.walletBalanceToman) * 10).toLocaleString('fa-IR')} ریال
+                          </span>
                         </div>
                         <div className="rounded-2xl border border-blue-200 bg-scania-ice p-4">
                           <span className="text-xs font-bold text-scania-blue">امتیاز باشگاه مشتریان</span>
@@ -631,6 +635,12 @@ export function AdminUsersManager({
                             className="rounded-xl border border-line bg-white px-3 py-2 text-xs sm:col-span-2"
                           />
                         </div>
+                        {Number(walletAmount) > 0 && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-scania-navy tabular-nums">
+                            <span>مبلغ به تومان: {Math.abs(Number(walletAmount)).toLocaleString('fa-IR')} تومان</span>
+                            <span>معادل به ریال: {(Math.abs(Number(walletAmount)) * 10).toLocaleString('fa-IR')} ریال</span>
+                          </div>
+                        )}
                         <button type="submit" disabled={adjustingWallet} className="rounded-full bg-scania-blue px-5 py-2 text-xs font-extrabold text-white">
                           {adjustingWallet ? 'در حال ثبت...' : 'اعمال در کیف پول کاربر'}
                         </button>

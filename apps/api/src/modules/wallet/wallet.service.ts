@@ -3,7 +3,12 @@ import { PaymentStatus, Prisma, WalletTxType, WithdrawalStatus } from '@prisma/c
 import * as crypto from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TelegramService } from '../telegram/telegram.service';
-import { AdminAdjustWalletDto, RequestWithdrawalDto, ReviewWithdrawalDto } from './wallet.dto';
+import {
+  AdminAdjustWalletDto,
+  RequestWithdrawalDto,
+  ReviewWithdrawalDto,
+  SubmitWalletCardToCardDto,
+} from './wallet.dto';
 
 @Injectable()
 export class WalletService {
@@ -79,7 +84,7 @@ export class WalletService {
   }
 
   async getMyWallet(userId: string) {
-    const [user, entries, withdrawals] = await Promise.all([
+    const [user, entries, withdrawals, depositRequests] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
         select: {
@@ -99,6 +104,20 @@ export class WalletService {
         orderBy: { createdAt: 'desc' },
         take: 20,
       }),
+      this.prisma.paymentTransaction.findMany({
+        where: { userId, gateway: 'wallet-c2c' },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: {
+          id: true,
+          amountToman: true,
+          refId: true,
+          receiptImageUrl: true,
+          status: true,
+          rawMetaJson: true,
+          createdAt: true,
+        },
+      }),
     ]);
 
     const balanceToman = entries[0]?.balanceAfterToman ?? BigInt(0);
@@ -112,7 +131,112 @@ export class WalletService {
       loyaltyPoints: user?.loyaltyPoints ?? 0,
       transactions: entries,
       withdrawals,
+      depositRequests,
     };
+  }
+
+  async submitCardToCardDeposit(userId: string, dto: SubmitWalletCardToCardDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { fullName: true, phone: true },
+    });
+    if (!user) throw new NotFoundException('کاربر یافت نشد.');
+
+    const authority = `WC2C-${crypto.randomBytes(10).toString('hex')}`;
+    const payment = await this.prisma.paymentTransaction.create({
+      data: {
+        userId,
+        gateway: 'wallet-c2c',
+        authority,
+        refId: dto.refCode.trim(),
+        amountToman: BigInt(dto.amountToman),
+        receiptImageUrl: dto.receiptImageUrl.trim(),
+        status: PaymentStatus.INITIATED,
+        rawMetaJson: { purpose: 'WALLET_C2C_DEPOSIT' },
+      },
+    });
+
+    this.telegram
+      .notifyWalletDepositReceipt({
+        customerName: user.fullName,
+        phone: user.phone,
+        amountToman: payment.amountToman,
+        receiptImageUrl: payment.receiptImageUrl || dto.receiptImageUrl,
+        refCode: payment.refId,
+      })
+      .catch(() => undefined);
+
+    return payment;
+  }
+
+  async listWalletDepositsForAdmin() {
+    return this.prisma.paymentTransaction.findMany({
+      where: { gateway: 'wallet-c2c' },
+      orderBy: { createdAt: 'desc' },
+      take: 80,
+      include: {
+        user: { select: { id: true, fullName: true, phone: true } },
+      },
+    });
+  }
+
+  async reviewWalletDeposit(
+    adminId: string,
+    depositId: string,
+    body: { approve: boolean; adminNote?: string },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const payment = await tx.paymentTransaction.findUnique({ where: { id: depositId } });
+      if (!payment || payment.gateway !== 'wallet-c2c') {
+        throw new NotFoundException('درخواست شارژ کیف پول یافت نشد.');
+      }
+      if (payment.status === PaymentStatus.VERIFIED) {
+        return { ok: true, alreadyVerified: true };
+      }
+
+      const meta = (payment.rawMetaJson && typeof payment.rawMetaJson === 'object'
+        ? payment.rawMetaJson
+        : {}) as Record<string, unknown>;
+
+      if (body.approve) {
+        await tx.paymentTransaction.update({
+          where: { id: payment.id },
+          data: {
+            status: PaymentStatus.VERIFIED,
+            verifiedAt: new Date(),
+            rawMetaJson: { ...meta, adminNote: body.adminNote?.trim() || null },
+          },
+        });
+        await this.appendEntryInTx(tx, {
+          userId: payment.userId,
+          txType: WalletTxType.DEPOSIT_GATEWAY,
+          amountToman: payment.amountToman,
+          reason: `شارژ کارت‌به‌کارت کیف پول (کد پیگیری/کارت: ${payment.refId || '—'})${body.adminNote ? ` — ${body.adminNote}` : ''}`,
+          idempotencyKey: `wallet-c2c:${payment.id}`,
+          actorUserId: adminId,
+        });
+      } else {
+        await tx.paymentTransaction.update({
+          where: { id: payment.id },
+          data: {
+            status: PaymentStatus.FAILED,
+            rawMetaJson: { ...meta, adminNote: body.adminNote?.trim() || 'رسید تأیید نشد' },
+          },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: adminId,
+          action: body.approve ? 'WALLET_C2C_APPROVED' : 'WALLET_C2C_REJECTED',
+          entityType: 'PaymentTransaction',
+          entityId: payment.id,
+          afterJson: { amountToman: payment.amountToman.toString(), approve: body.approve, adminNote: body.adminNote },
+        },
+      });
+
+      return { ok: true, approved: body.approve };
+    });
   }
 
   async initiateDeposit(userId: string, amountToman: number) {
@@ -267,7 +391,7 @@ export class WalletService {
       if (dto.amountToman !== 0) {
         entry = await this.appendEntryInTx(tx, {
           userId: dto.userId,
-          txType: dto.txType,
+          txType: dto.txType ?? WalletTxType.ADMIN_ADJUSTMENT,
           amountToman: BigInt(dto.amountToman),
           reason: dto.reason.trim(),
           idempotencyKey: `admin-adj:${adminId}:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`,

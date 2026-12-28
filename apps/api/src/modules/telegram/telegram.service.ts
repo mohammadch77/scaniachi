@@ -126,6 +126,40 @@ export class TelegramService {
     }
   }
 
+  private buildMultipartPhoto(
+    chatId: string | number,
+    captionHtml: string,
+    fileBuf: Buffer,
+    fileName: string,
+    mime: string,
+  ): { body: Buffer; contentType: string } {
+    const boundary = `----ScaniaChiTG${Date.now().toString(16)}`;
+    const parts: Buffer[] = [];
+    const pushField = (name: string, value: string) => {
+      parts.push(
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`,
+          'utf8',
+        ),
+      );
+    };
+    pushField('chat_id', String(chatId));
+    pushField('caption', captionHtml.slice(0, 1020));
+    pushField('parse_mode', 'HTML');
+    parts.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="photo"; filename="${fileName}"\r\nContent-Type: ${mime}\r\n\r\n`,
+        'utf8',
+      ),
+    );
+    parts.push(fileBuf);
+    parts.push(Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8'));
+    return {
+      body: Buffer.concat(parts),
+      contentType: `multipart/form-data; boundary=${boundary}`,
+    };
+  }
+
   async sendPhoto(
     chatId: string | number,
     imageUrl: string,
@@ -138,56 +172,68 @@ export class TelegramService {
     if (!token) return { ok: false, error: 'توکن ربات تلگرام تنظیم نشده است.' };
 
     const apiBase = this.resolveApiBase(cfg);
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 18000);
-      let res: Response;
+    const publicSite = (process.env.PUBLIC_SITE_URL || 'https://scaniachi.ir').replace(/\/+$/, '');
+    const publicPhotoUrl = imageUrl.startsWith('/') ? `${publicSite}${imageUrl}` : imageUrl;
 
-      // If local uploaded file (/uploads/xxx.jpg), upload binary directly via multipart FormData
-      if (imageUrl.startsWith('/uploads/')) {
+    // Strategy 1: Send public HTTPS URL via clean JSON POST (most reliable through Cloudflare Workers!)
+    if (publicPhotoUrl.startsWith('https://')) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 16000);
+        const res = await fetch(`${apiBase}/bot${token}/sendPhoto`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            photo: publicPhotoUrl,
+            caption: captionHtml.slice(0, 1020),
+            parse_mode: 'HTML',
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        if (res.ok) return { ok: true };
+        const errBody = await res.text().catch(() => '');
+        this.logger.warn(`Telegram sendPhoto (URL) HTTP ${res.status}: ${errBody.slice(0, 200)}`);
+      } catch (err) {
+        this.logger.warn(`Telegram sendPhoto (URL) failed: ${String(err)}`);
+      }
+    }
+
+    // Strategy 2: Upload raw binary file via deterministic RFC-7578 multipart Buffer with exact Content-Length
+    if (imageUrl.startsWith('/uploads/')) {
+      try {
         const uploadDir = process.env.UPLOAD_DIR || './uploads';
         const fileName = path.basename(imageUrl);
         const diskPath = path.join(uploadDir, fileName);
         const fileBuf = await fs.readFile(diskPath);
         const ext = path.extname(fileName).toLowerCase();
         const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-        const fd = new FormData();
-        fd.append('chat_id', String(chatId));
-        fd.append('caption', captionHtml.slice(0, 1020));
-        fd.append('parse_mode', 'HTML');
-        fd.append('photo', new Blob([fileBuf], { type: mime }), fileName);
+        const { body, contentType } = this.buildMultipartPhoto(chatId, captionHtml, fileBuf, fileName, mime);
 
-        res = await fetch(`${apiBase}/bot${token}/sendPhoto`, {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20000);
+        const res = await fetch(`${apiBase}/bot${token}/sendPhoto`, {
           method: 'POST',
-          body: fd,
+          headers: {
+            'Content-Type': contentType,
+            'Content-Length': String(body.length),
+          },
+          body: new Uint8Array(body),
           signal: controller.signal,
         });
-      } else {
-        res = await fetch(`${apiBase}/bot${token}/sendPhoto`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            photo: imageUrl,
-            caption: captionHtml.slice(0, 1020),
-            parse_mode: 'HTML',
-          }),
-          signal: controller.signal,
-        });
+        clearTimeout(timeout);
+        if (res.ok) return { ok: true };
+        const errBody = await res.text().catch(() => '');
+        this.logger.warn(`Telegram sendPhoto (multipart) HTTP ${res.status}: ${errBody.slice(0, 200)}`);
+      } catch (err) {
+        this.logger.warn(`Telegram sendPhoto (multipart) failed: ${String(err)}`);
       }
-
-      clearTimeout(timeout);
-      if (!res.ok) {
-        // Fallback to plain text with link if photo upload failed
-        await this.sendMessage(chatId, `${captionHtml}\n\n📎 تصویر: ${this.escapeHtml(imageUrl)}`, token);
-        return { ok: false, error: `Telegram sendPhoto HTTP ${res.status}` };
-      }
-      return { ok: true };
-    } catch (err) {
-      this.logger.warn(`Telegram sendPhoto failed, falling back to text: ${String(err)}`);
-      await this.sendMessage(chatId, `${captionHtml}\n\n📎 تصویر: ${this.escapeHtml(imageUrl)}`, token);
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
+
+    // Final fallback: text message with full clickable HTTPS image link
+    await this.sendMessage(chatId, `${captionHtml}\n\n📎 مشاهده تصویر: ${this.escapeHtml(publicPhotoUrl)}`, token);
+    return { ok: false, error: 'ارسال مستقیم تصویر ناموفق بود؛ لینک کامل ارسال شد.' };
   }
 
   private async getAdminTargets(): Promise<{ cfg: TelegramBotConfig; targets: string[] }> {
@@ -309,6 +355,29 @@ export class TelegramService {
       (params.refCode ? `کد پیگیری / ۴ رقم آخر: <code>${this.escapeHtml(params.refCode)}</code>\n` : '') +
       `اقلام: ${this.escapeHtml(params.itemsSummary)}\n\n` +
       `⚡ برای تأیید نهایی یا رد رسید، وارد پنل مدیریت بخش «کارت‌به‌کارت و رسیدها» شوید.`;
+
+    await this.notifyAdminsPhoto(params.receiptImageUrl, caption);
+  }
+
+  async notifyWalletDepositReceipt(params: {
+    customerName: string;
+    phone: string;
+    amountToman: bigint | number;
+    receiptImageUrl: string;
+    refCode?: string | null;
+  }) {
+    const cfg = await this.getBotConfig();
+    if (!cfg.notifyOnReceipt) return;
+
+    const toman = Number(params.amountToman);
+    const rial = toman * 10;
+    const caption =
+      `💰 <b>درخواست جدید شارژ کیف پول (کارت‌به‌کارت)</b>\n` +
+      `کاربر: <b>${this.escapeHtml(params.customerName)}</b>\n` +
+      `موبایل: <code>${this.escapeHtml(params.phone)}</code>\n` +
+      `مبلغ: <b>${toman.toLocaleString('fa-IR')} تومان</b> (${rial.toLocaleString('fa-IR')} ریال)\n` +
+      (params.refCode ? `۴ رقم آخر کارت / کد پیگیری: <code>${this.escapeHtml(params.refCode)}</code>\n` : '') +
+      `\n⚡ برای تأیید و شارژ خودکار کیف پول، وارد پنل مدیریت بخش «پرداخت، درگاه و باربری» شوید.`;
 
     await this.notifyAdminsPhoto(params.receiptImageUrl, caption);
   }

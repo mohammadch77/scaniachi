@@ -11,7 +11,7 @@ type AuthMode = 'otp' | 'password' | 'register';
 
 export default function AuthPage() {
   const router = useRouter();
-  const { isEn, showToast } = useStore();
+  const { isEn, showToast, refreshUser } = useStore();
   const [mode, setMode] = useState<AuthMode>('otp');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -54,6 +54,7 @@ export default function AuthPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'کد نامعتبر است');
+      await refreshUser();
       showToast(isEn ? 'Welcome to ScaniaChi!' : 'با موفقیت وارد حساب کاربری شدید.');
       router.push('/account');
     } catch (err) {
@@ -75,6 +76,7 @@ export default function AuthPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'اطلاعات ورود نادرست است');
+      await refreshUser();
       showToast(isEn ? 'Logged in successfully!' : 'ورود با موفقیت انجام شد.');
       router.push(data.user?.role === 'ADMIN' ? '/admin' : '/account');
     } catch (err) {

@@ -219,7 +219,7 @@ export function MobileMegaDrawer({
   open: boolean;
   onClose: () => void;
 }) {
-  const { isEn, currency, setCurrency, locale, setLocale, fx, settings } = useStore();
+  const { isEn, currency, setCurrency, locale, setLocale, fx, settings, user } = useStore();
   const [expandedSlug, setExpandedSlug] = useState<string | null>(categories[0]?.slug || null);
   const phones = settings.phones?.length ? settings.phones : SITE_BRAND.phones;
 
@@ -390,11 +390,11 @@ export function MobileMegaDrawer({
               <span dir="ltr" className="font-mono">{phones[0]?.number || '09153441442'}</span>
             </a>
             <Link
-              href="/auth"
+              href={user ? '/account' : '/auth'}
               onClick={onClose}
-              className="rounded-full border border-scania-navy bg-white px-4 py-2 text-xs font-extrabold text-scania-navy"
+              className="max-w-[140px] truncate rounded-full border border-scania-navy bg-white px-4 py-2 text-xs font-extrabold text-scania-navy"
             >
-              {isEn ? 'Sign In' : 'ورود'}
+              {user ? user.fullName : isEn ? 'Sign In' : 'ورود'}
             </Link>
           </div>
         </div>

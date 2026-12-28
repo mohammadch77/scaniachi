@@ -217,7 +217,7 @@ export class AuthService {
   }
 
   async getProfile(userId: string) {
-    const [user, lastLedger] = await Promise.all([
+    const [user, lastLedger, lastAddressRow, lastOrder] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
         select: {
@@ -240,8 +240,38 @@ export class AuthService {
         orderBy: { createdAt: 'desc' },
         select: { balanceAfterToman: true },
       }),
+      this.prisma.address.findFirst({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          recipientName: true,
+          recipientPhone: true,
+          province: true,
+          city: true,
+          fullAddress: true,
+          preferredCarrier: true,
+        },
+      }),
+      this.prisma.order.findFirst({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: { addressSnapshotJson: true },
+      }),
     ]);
     if (!user) throw new UnauthorizedException('کاربر یافت نشد.');
-    return { ...user, walletBalanceToman: lastLedger?.balanceAfterToman ?? BigInt(0) };
+    const snap = (lastOrder?.addressSnapshotJson || null) as Record<string, string> | null;
+    const lastAddress = lastAddressRow || (snap ? {
+      recipientName: snap.recipientName || user.fullName,
+      recipientPhone: snap.recipientPhone || user.phone,
+      province: snap.province || '',
+      city: snap.city || '',
+      fullAddress: snap.fullAddress || '',
+      preferredCarrier: snap.preferredCarrier || '',
+    } : null);
+    return {
+      ...user,
+      walletBalanceToman: lastLedger?.balanceAfterToman ?? BigInt(0),
+      lastAddress,
+    };
   }
 }
