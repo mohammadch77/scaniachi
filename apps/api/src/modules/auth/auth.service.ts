@@ -13,6 +13,7 @@ import { normalizeIranPhone } from '@scaniachi/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthUserPayload } from '../../common/guards/auth.guards';
 import { TelegramService } from '../telegram/telegram.service';
+import { SmsService } from '../sms/sms.service';
 
 @Injectable()
 export class AuthService {
@@ -22,6 +23,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly telegram: TelegramService,
+    private readonly sms: SmsService,
   ) {}
 
   private sha256(value: string): string {
@@ -32,12 +34,22 @@ export class AuthService {
     return process.env.JWT_ACCESS_SECRET || 'dev_access_secret_change_in_prod';
   }
 
-  async requestOtp(rawPhone: string, ipAddress?: string) {
+  async requestOtp(rawPhone: string, ipAddress?: string, purpose: OtpPurpose = OtpPurpose.LOGIN) {
     const phone = normalizeIranPhone(rawPhone);
-    const twoMinAgo = new Date(Date.now() - 90 * 1000);
 
+    if (purpose === OtpPurpose.RESET_PASSWORD) {
+      const existing = await this.prisma.user.findUnique({ where: { phone } });
+      if (!existing || existing.deletedAt) {
+        throw new BadRequestException('حسابی با این شماره موبایل ثبت نشده است. لطفاً ابتدا ثبت‌نام کنید.');
+      }
+      if (existing.isBlocked) {
+        throw new ForbiddenException('حساب کاربری شما مسدود شده است. با پشتیبانی تماس بگیرید.');
+      }
+    }
+
+    const cooldownAgo = new Date(Date.now() - 90 * 1000);
     const recent = await this.prisma.otpCode.findFirst({
-      where: { phone, purpose: OtpPurpose.LOGIN, createdAt: { gte: twoMinAgo } },
+      where: { phone, purpose, createdAt: { gte: cooldownAgo } },
       orderBy: { createdAt: 'desc' },
     });
     if (recent) {
@@ -49,22 +61,34 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 3 * 60 * 1000);
 
     await this.prisma.otpCode.create({
-      data: { phone, codeHash, purpose: OtpPurpose.LOGIN, expiresAt, ipAddress },
+      data: { phone, codeHash, purpose, expiresAt, ipAddress },
     });
 
-    // Production SMS adapter plugs in here (Kavenegar / Melipayamak / FarazSMS)
+    const smsRes = await this.sms.sendOtp(phone, code, purpose);
+    if (!smsRes.ok && !smsRes.skipped) {
+      throw new BadRequestException(smsRes.error || 'ارسال پیامک کد تایید ناموفق بود. لطفاً مجدداً تلاش کنید.');
+    }
+
     if (process.env.NODE_ENV !== 'production') {
-      this.logger.log(`[DEV OTP] Phone=${phone} Code=${code}`);
+      this.logger.log(`[DEV OTP ${purpose}] Phone=${phone} Code=${code}`);
     }
 
     return {
       sent: true,
+      smsDelivered: !smsRes.skipped && smsRes.ok,
       expiresInSeconds: 180,
+      resendAfterSeconds: 90,
       ...(process.env.NODE_ENV !== 'production' ? { devOtpPreview: code } : {}),
     };
   }
 
-  async verifyOtp(rawPhone: string, code: string, fullName?: string, meta?: { ip?: string; ua?: string }) {
+  async verifyOtp(
+    rawPhone: string,
+    code: string,
+    fullName?: string,
+    meta?: { ip?: string; ua?: string },
+    password?: string,
+  ) {
     const phone = normalizeIranPhone(rawPhone);
     const otp = await this.prisma.otpCode.findFirst({
       where: { phone, purpose: OtpPurpose.LOGIN, consumedAt: null },
@@ -94,12 +118,14 @@ export class AuthService {
       data: { consumedAt: new Date() },
     });
 
+    const passwordHash = password?.trim() ? await bcrypt.hash(password.trim(), 12) : undefined;
     let user = await this.prisma.user.findUnique({ where: { phone } });
     if (!user) {
       user = await this.prisma.user.create({
         data: {
           phone,
           fullName: fullName?.trim() || `کاربر ${phone.slice(-4)}`,
+          ...(passwordHash ? { passwordHash } : {}),
           lastLoginAt: new Date(),
         },
       });
@@ -110,11 +136,79 @@ export class AuthService {
       }
       user = await this.prisma.user.update({
         where: { id: user.id },
-        data: { lastLoginAt: new Date(), failedLoginAttempts: 0, lockedUntil: null },
+        data: {
+          ...(fullName?.trim() && user.fullName.startsWith('کاربر ') ? { fullName: fullName.trim() } : {}),
+          ...(passwordHash && !user.passwordHash ? { passwordHash } : {}),
+          lastLoginAt: new Date(),
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
       });
     }
 
     return this.issueTokens(user, meta);
+  }
+
+  async resetPasswordWithOtp(
+    rawPhone: string,
+    code: string,
+    newPassword: string,
+    meta?: { ip?: string; ua?: string },
+  ) {
+    const phone = normalizeIranPhone(rawPhone);
+    const otp = await this.prisma.otpCode.findFirst({
+      where: { phone, purpose: OtpPurpose.RESET_PASSWORD, consumedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!otp || otp.expiresAt < new Date()) {
+      throw new UnauthorizedException('کد بازیابی نامعتبر یا منقضی شده است.');
+    }
+    if (otp.attempts >= otp.maxAttempts) {
+      throw new UnauthorizedException('تعداد تلاش‌های ناموفق بیش از حد مجاز است. مجدداً کد بگیرید.');
+    }
+
+    const expectedHash = this.sha256(`${phone}:${code.trim()}`);
+    const match = crypto.timingSafeEqual(Buffer.from(otp.codeHash), Buffer.from(expectedHash));
+    if (!match) {
+      await this.prisma.otpCode.update({
+        where: { id: otp.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw new UnauthorizedException('کد بازیابی واردشده صحیح نیست.');
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { phone } });
+    if (!user || user.deletedAt) {
+      throw new UnauthorizedException('حساب کاربری یافت نشد.');
+    }
+    if (user.isBlocked) {
+      throw new ForbiddenException('حساب کاربری مسدود است.');
+    }
+
+    await this.prisma.otpCode.update({
+      where: { id: otp.id },
+      data: { consumedAt: new Date() },
+    });
+
+    const passwordHash = await bcrypt.hash(newPassword.trim(), 12);
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastLoginAt: new Date(),
+      },
+    });
+
+    // Revoke previous refresh tokens for security after password reset
+    await this.prisma.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+
+    return this.issueTokens(updated, meta);
   }
 
   async passwordLogin(rawPhone: string, password: string, meta?: { ip?: string; ua?: string }) {

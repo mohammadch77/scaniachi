@@ -248,6 +248,16 @@ export const DEFAULT_SITE_SETTINGS = {
     notifyOnWithdrawal: true,
     notifyOnNewUser: true,
   },
+  smsConfig: {
+    enabled: false,
+    provider: 'FARAZSMS_EDGE' as 'FARAZSMS_EDGE' | 'FARAZSMS_LEGACY' | 'KAVENEGAR',
+    apiKey: '',
+    fromNumber: '+9890008361',
+    otpPatternCode: '',
+    resetPatternCode: '',
+    orderPatternCode: '',
+    otpVarName: 'code',
+  },
   seoConfig: {
     googleSiteVerification: '',
     bingSiteVerification: '',
@@ -267,6 +277,14 @@ export function sanitizePublicSettings(settings: SiteSettingsMap): SiteSettingsM
       botToken: '',
       adminChatIds: '',
       apiBaseUrl: '',
+    },
+    smsConfig: {
+      ...settings.smsConfig,
+      apiKey: '',
+      fromNumber: '',
+      otpPatternCode: '',
+      resetPatternCode: '',
+      orderPatternCode: '',
     },
   };
 }

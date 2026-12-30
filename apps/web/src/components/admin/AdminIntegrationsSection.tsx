@@ -1009,3 +1009,286 @@ export function AdminTelegramBotManager({
     </form>
   );
 }
+
+/* ============================================================================
+ * 4. FARAZSMS / IPPANEL EDGE PATTERN SMS MANAGER (OTP, RESET PASSWORD, ORDERS)
+ * ============================================================================ */
+export function AdminSmsManager({
+  initialConfig,
+  cardCls,
+  onSaved,
+  showToast,
+}: {
+  initialConfig: SiteSettingsMap['smsConfig'];
+  cardCls: string;
+  onSaved: () => void;
+  showToast: (msg: string) => void;
+}) {
+  const [cfg, setCfg] = useState(initialConfig);
+  const [saving, setSaving] = useState(false);
+  const [testPhone, setTestPhone] = useState('09153441442');
+  const [testType, setTestType] = useState<'otp' | 'reset'>('otp');
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCfg(initialConfig);
+  }, [initialConfig]);
+
+  async function saveSms(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/settings/smsConfig`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ value: cfg }),
+      });
+      if (res.ok) {
+        showToast('تنظیمات پنل پیامک فراز اس‌ام‌اس و کدهای پترن ذخیره شد.');
+        onSaved();
+      } else {
+        showToast('خطا در ذخیره تنظیمات پیامک');
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleTestSms() {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/sms/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ phone: testPhone, type: testType }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setTestResult('✓ پیامک تست پترن با موفقیت از طریق وب‌سرویس ارسال شد!');
+        showToast('پیامک تست با موفقیت ارسال شد!');
+      } else {
+        setTestResult(`✕ ${data.error || 'ارسال پیامک تست ناموفق بود.'}`);
+        showToast(data.error || 'ارسال پیامک تست ناموفق بود.');
+      }
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  async function copyPattern(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('متن پترن کپی شد! مستقیم در panel.farazsms.com جایگذاری کنید.');
+    } catch {
+      showToast('کپی انجام نشد');
+    }
+  }
+
+  const inputCls = 'w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink outline-none focus:border-scania-blue';
+
+  const patternSamples = [
+    {
+      title: '۱. پترن ورود و ثبت‌نام (OTP)',
+      body: 'فروشگاه قطعات اسکانیاچی\nکد تایید ورود و عضویت شما: %code%\nhttps://scaniachi.ir',
+    },
+    {
+      title: '۲. پترن فراموشی و بازیابی رمز عبور',
+      body: 'فروشگاه قطعات اسکانیاچی\nکد بازیابی رمز عبور شما: %code%\nدر صورت عدم درخواست، این پیام را نادیده بگیرید.\nhttps://scaniachi.ir',
+    },
+    {
+      title: '۳. پترن تأیید ثبت سفارش (اختیاری)',
+      body: 'فروشگاه قطعات اسکانیاچی\nسفارش شما با شماره %order_number% به مبلغ %amount% تومان ثبت شد.\nپشتیبانی: 09153441442',
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={saveSms} className={`rounded-hero border p-5 shadow-soft space-y-5 ${cardCls}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
+          <div>
+            <h2 className="text-sm font-black">تنظیمات سامانه پیامکی و پترن‌ها (فراز اس‌ام‌اس / FarazSMS)</h2>
+            <p className="text-[11px] text-ink-muted">
+              کلید دسترسی وب‌سرویس (API Key) و کدهای پترن تأییدشده از پنل فراز اس‌ام‌اس را وارد کنید تا ورود پیامکی، ثبت‌نام و فراموشی رمز عبور به‌صورت آنی فعال شود.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 rounded-full bg-scania-ice px-3.5 py-1.5 text-xs font-extrabold text-scania-navy">
+            <input
+              type="checkbox"
+              checked={Boolean(cfg.enabled)}
+              onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })}
+            />
+            ارسال پیامک فعال باشد
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">سرویس‌دهنده پیامک</label>
+            <select
+              value={cfg.provider || 'FARAZSMS_EDGE'}
+              onChange={(e) =>
+                setCfg({
+                  ...cfg,
+                  provider: e.target.value as 'FARAZSMS_EDGE' | 'FARAZSMS_LEGACY' | 'KAVENEGAR',
+                })
+              }
+              className={inputCls}
+            >
+              <option value="FARAZSMS_EDGE">فراز اس‌ام‌اس — پنل جدید (IPPanel Edge / panel.farazsms.com)</option>
+              <option value="FARAZSMS_LEGACY">فراز اس‌ام‌اس — وب‌سرویس قدیم (api2.ippanel.com)</option>
+              <option value="KAVENEGAR">کاوه‌نگار (Kavenegar)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">شماره خط ارسال‌کننده (خط خدماتی فراز اس‌ام‌اس)</label>
+            <input
+              dir="ltr"
+              value={cfg.fromNumber || '+9890008361'}
+              onChange={(e) => setCfg({ ...cfg, fromNumber: e.target.value })}
+              placeholder="+9890008361"
+              className={`${inputCls} font-mono font-bold`}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">
+              کلید دسترسی وب‌سرویس (API Key — از منوی وب‌سرویس ← کلیدهای دسترسی در فراز اس‌ام‌اس) *
+            </label>
+            <input
+              dir="ltr"
+              value={cfg.apiKey || ''}
+              onChange={(e) => setCfg({ ...cfg, apiKey: e.target.value })}
+              placeholder="کلید API Key دریافت‌شده از panel.farazsms.com"
+              className={`${inputCls} font-mono`}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">کد پترن ورود و ثبت‌نام (OTP Pattern Code) *</label>
+            <input
+              dir="ltr"
+              value={cfg.otpPatternCode || ''}
+              onChange={(e) => setCfg({ ...cfg, otpPatternCode: e.target.value })}
+              placeholder="مثلاً: x7k9m2p4q1"
+              className={`${inputCls} font-mono font-bold`}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">کد پترن فراموشی رمز عبور (اختیاری — خالی = پترن ورود)</label>
+            <input
+              dir="ltr"
+              value={cfg.resetPatternCode || ''}
+              onChange={(e) => setCfg({ ...cfg, resetPatternCode: e.target.value })}
+              placeholder="مثلاً: r4p8n1w6z2"
+              className={`${inputCls} font-mono font-bold`}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">کد پترن تأیید ثبت سفارش (اختیاری)</label>
+            <input
+              dir="ltr"
+              value={cfg.orderPatternCode || ''}
+              onChange={(e) => setCfg({ ...cfg, orderPatternCode: e.target.value })}
+              placeholder="اختیاری (متغیرها: %order_number% و %amount%)"
+              className={`${inputCls} font-mono`}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-bold text-ink-soft">نام متغیر کد در متن پترن (پیش‌فرض: code برای %code%)</label>
+            <input
+              dir="ltr"
+              value={cfg.otpVarName || 'code'}
+              onChange={(e) => setCfg({ ...cfg, otpVarName: e.target.value })}
+              placeholder="code"
+              className={`${inputCls} font-mono`}
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-full bg-scania-blue px-6 py-2.5 text-xs font-extrabold text-white shadow-soft hover:bg-scania-blueHover"
+        >
+          {saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات پیامک و پترن‌ها'}
+        </button>
+      </form>
+
+      {/* Live Pattern Test Box */}
+      <div className={`rounded-hero border p-5 shadow-soft space-y-3 ${cardCls}`}>
+        <h3 className="text-sm font-black">تست زنده ارسال پیامک پترنی (پس از ذخیره تنظیمات بالا)</h3>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            dir="ltr"
+            value={testPhone}
+            onChange={(e) => setTestPhone(e.target.value)}
+            placeholder="09153441442"
+            className="w-48 rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs text-ink"
+          />
+          <select
+            value={testType}
+            onChange={(e) => setTestType(e.target.value as 'otp' | 'reset')}
+            className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-bold text-ink"
+          >
+            <option value="otp">تست پترن ورود و ثبت‌نام</option>
+            <option value="reset">تست پترن فراموشی رمز عبور</option>
+          </select>
+          <button
+            type="button"
+            disabled={testing}
+            onClick={handleTestSms}
+            className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {testing ? 'در حال ارسال تست...' : 'ارسال پیامک تست (کد 482916)'}
+          </button>
+        </div>
+        {testResult && (
+          <div
+            className={`rounded-xl border p-3 text-xs font-bold ${
+              testResult.startsWith('✓')
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-red-200 bg-red-50 text-scania-red'
+            }`}
+          >
+            {testResult}
+          </div>
+        )}
+      </div>
+
+      {/* Copy-Paste Pattern Templates for panel.farazsms.com/patterns/new */}
+      <div className={`rounded-hero border p-5 shadow-soft space-y-3 ${cardCls}`}>
+        <h3 className="text-sm font-black">متن‌های استاندارد آماده جهت ثبت در فراز اس‌ام‌اس (panel.farazsms.com)</h3>
+        <p className="text-[11px] text-ink-muted">
+          هنگام ثبت پترن جدید در فراز اس‌ام‌اس، فیلد «سامانه / وب‌سایت» را <span dir="ltr" className="font-mono font-bold text-scania-blue">https://scaniachi.ir</span> بگذارید و متن زیر را دقیقاً کپی کنید:
+        </p>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {patternSamples.map((p) => (
+            <div key={p.title} className="flex flex-col justify-between rounded-2xl border border-line bg-surface-canvas p-3.5 text-xs">
+              <div>
+                <strong className="mb-2 block text-scania-navy">{p.title}</strong>
+                <pre className="whitespace-pre-wrap rounded-xl border border-line bg-white p-2.5 font-sans text-[11px] leading-6 text-ink">
+                  {p.body}
+                </pre>
+              </div>
+              <button
+                type="button"
+                onClick={() => copyPattern(p.body)}
+                className="mt-3 w-full rounded-xl bg-scania-ice py-1.5 text-[11px] font-extrabold text-scania-blue hover:bg-scania-blue hover:text-white"
+              >
+                کپی متن پترن
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res, Use
 import type { Response } from 'express';
 import { BannerSlot, DiscountType, MediaType, OrderStatus, PartnerAppStatus, UserRole } from '@prisma/client';
 import { AdminService } from './admin.service';
+import { SmsService } from '../sms/sms.service';
 import {
   AdminCreateCategoryDto,
   AdminCreateProductDto,
@@ -23,7 +24,10 @@ import {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN, UserRole.STAFF)
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly sms: SmsService,
+  ) {}
 
   @Get('me')
   me(@CurrentUser() user: AuthUserPayload) {
@@ -325,5 +329,10 @@ export class AdminController {
     @Body() body: { status: PartnerAppStatus; adminNote?: string },
   ) {
     return this.admin.reviewPartnerApplication(admin.sub, id, body);
+  }
+
+  @Post('sms/test')
+  testSmsPattern(@Body() body: { phone: string; type?: 'otp' | 'reset' }) {
+    return this.sms.sendTestPattern(body.phone, body.type || 'otp');
   }
 }

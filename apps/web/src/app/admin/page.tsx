@@ -37,6 +37,7 @@ import { DEFAULT_SITE_SETTINGS, mergeSiteSettings, type SiteSettingsMap } from '
 import {
   AdminCardToCardManager,
   AdminFxSourceManager,
+  AdminSmsManager,
   AdminTelegramBotManager,
   type AdminWalletDepositRow,
 } from '@/components/admin/AdminIntegrationsSection';
@@ -52,6 +53,7 @@ type AdminTab =
   | 'settings'
   | 'fxSource'
   | 'telegram'
+  | 'sms'
   | 'cooperation'
   | 'users'
   | 'admins'
@@ -366,6 +368,7 @@ export default function AdminDashboardPage() {
         { id: 'settings', label: 'تنظیمات کامل سایت', icon: 'sliders' },
         { id: 'blog', label: 'وبلاگ و مقالات سئو', icon: 'sparkles', badge: blogPosts.length },
         { id: 'telegram', label: 'ربات تلگرام و نوتیف', icon: 'send' },
+        { id: 'sms', label: 'پیامک و پترن (فراز اس‌ام‌اس)', icon: 'phone' },
       ],
     },
     {
@@ -812,6 +815,15 @@ export default function AdminDashboardPage() {
           {tab === 'telegram' && (
             <AdminTelegramBotManager
               initialConfig={siteSettings.telegramBot}
+              cardCls={cardCls}
+              onSaved={loadAll}
+              showToast={showToast}
+            />
+          )}
+
+          {tab === 'sms' && (
+            <AdminSmsManager
+              initialConfig={siteSettings.smsConfig}
               cardCls={cardCls}
               onSaved={loadAll}
               showToast={showToast}

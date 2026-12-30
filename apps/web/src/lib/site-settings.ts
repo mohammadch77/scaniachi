@@ -216,6 +216,16 @@ export interface SiteSettingsMap {
     notifyOnWithdrawal: boolean;
     notifyOnNewUser: boolean;
   };
+  smsConfig: {
+    enabled: boolean;
+    provider: 'FARAZSMS_EDGE' | 'FARAZSMS_LEGACY' | 'KAVENEGAR';
+    apiKey: string;
+    fromNumber: string;
+    otpPatternCode: string;
+    resetPatternCode: string;
+    orderPatternCode: string;
+    otpVarName: string;
+  };
   seoConfig: {
     googleSiteVerification: string;
     bingSiteVerification: string;
@@ -471,6 +481,16 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
     notifyOnCooperation: true,
     notifyOnWithdrawal: true,
     notifyOnNewUser: true,
+  },
+  smsConfig: {
+    enabled: false,
+    provider: 'FARAZSMS_EDGE',
+    apiKey: '',
+    fromNumber: '+9890008361',
+    otpPatternCode: '',
+    resetPatternCode: '',
+    orderPatternCode: '',
+    otpVarName: 'code',
   },
   seoConfig: {
     googleSiteVerification: '',

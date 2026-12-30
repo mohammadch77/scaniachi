@@ -2,7 +2,7 @@ import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { PasswordLoginDto, RequestOtpDto, VerifyOtpDto } from './auth.dto';
+import { PasswordLoginDto, RequestOtpDto, ResetPasswordDto, VerifyOtpDto } from './auth.dto';
 import { AuthUserPayload, CurrentUser, JwtAuthGuard } from '../../common/guards/auth.guards';
 
 @Controller('auth')
@@ -30,18 +30,35 @@ export class AuthController {
   @Post('otp/request')
   @Throttle({ default: { limit: 3, ttl: 60000 } })
   requestOtp(@Body() dto: RequestOtpDto, @Req() req: Request) {
-    return this.auth.requestOtp(dto.phone, req.ip);
+    return this.auth.requestOtp(dto.phone, req.ip, dto.purpose);
   }
 
   @Post('otp/verify')
   @Throttle({ default: { limit: 8, ttl: 60000 } })
   async verifyOtp(@Body() dto: VerifyOtpDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const result = await this.auth.verifyOtp(dto.phone, dto.code, dto.fullName, {
+    const result = await this.auth.verifyOtp(
+      dto.phone,
+      dto.code,
+      dto.fullName,
+      {
+        ip: req.ip,
+        ua: req.headers['user-agent'],
+      },
+      dto.password,
+    );
+    this.setAuthCookies(res, result.accessToken, result.refreshToken);
+    return { user: result.user };
+  }
+
+  @Post('password/reset')
+  @Throttle({ default: { limit: 6, ttl: 60000 } })
+  async resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const result = await this.auth.resetPasswordWithOtp(dto.phone, dto.code, dto.newPassword, {
       ip: req.ip,
       ua: req.headers['user-agent'],
     });
     this.setAuthCookies(res, result.accessToken, result.refreshToken);
-    return { user: result.user };
+    return { ok: true, user: result.user };
   }
 
   @Post('login')

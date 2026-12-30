@@ -285,12 +285,7 @@ export class OrdersService {
     const customerPhone = normalizeIranPhone(dto.address.recipientPhone || result.order.user?.phone || '');
     if (customerPhone) {
       const totalStr = Number(result.order.payableToman + result.order.walletUsedToman).toLocaleString('fa-IR');
-      this.sms
-        .sendTransactional(
-          customerPhone,
-          `اسکانیاچی: سفارش شما با شماره ${result.order.orderNumber} به مبلغ ${totalStr} تومان ثبت شد. پشتیبانی: 09153441442`,
-        )
-        .catch(() => undefined);
+      this.sms.sendOrderConfirmation(customerPhone, result.order.orderNumber, totalStr).catch(() => undefined);
     }
     return result;
   }
