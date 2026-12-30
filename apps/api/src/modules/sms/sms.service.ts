@@ -62,6 +62,13 @@ export class SmsService {
     return `0${digits}`;
   }
 
+  private toCleanLineNumber(raw: string): string {
+    const digits = raw.replace(/\D/g, '');
+    if (digits.startsWith('0098')) return digits.slice(4);
+    if (digits.startsWith('98') && digits.length > 8) return digits.slice(2);
+    return digits || '90008361';
+  }
+
   async sendPattern(
     recipientPhone: string,
     patternCode: string,
@@ -81,49 +88,71 @@ export class SmsService {
 
     const e164Recipient = this.toE164Iran(recipientPhone);
     const localRecipient = this.toLocalIran(recipientPhone);
-    const e164Sender = this.toE164Iran(cfg.fromNumber || '+9890008361');
+    const cleanLine = this.toCleanLineNumber(cfg.fromNumber || '90008361');
+    const e164Sender = this.toE164Iran(cleanLine);
 
-    // 1. FarazSMS / IPPanel Edge v1 (https://panel.farazsms.com -> edge.ippanel.com/v1/api/send)
+    // 1. Official New FarazSMS Panel (panel.farazsms.com -> https://api.iranpayamak.com/ws/v1/sms/pattern)
     if (cfg.provider === 'FARAZSMS_EDGE') {
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 12000);
-        const res = await fetch('https://edge.ippanel.com/v1/api/send', {
+        const res = await fetch('https://api.iranpayamak.com/ws/v1/sms/pattern', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: cfg.apiKey,
+            Accept: 'application/json',
+            'Api-Key': cfg.apiKey,
           },
           body: JSON.stringify({
-            sending_type: 'pattern',
-            from_number: e164Sender,
             code: patternCode.trim(),
-            recipients: [e164Recipient],
-            params,
+            recipient: localRecipient,
+            line_number: cleanLine,
+            number_format: 'english',
+            attributes: params,
           }),
           signal: controller.signal,
         });
         clearTimeout(timer);
         const text = await res.text().catch(() => '');
-        if (!res.ok) {
-          this.logger.warn(`FarazSMS Edge HTTP ${res.status}: ${text.slice(0, 240)}`);
-          return { ok: false, provider: cfg.provider, error: `خطای فراز اس‌ام‌اس (${res.status}): ${text.slice(0, 180)}` };
-        }
-        try {
-          const parsed = JSON.parse(text) as { meta?: { status?: boolean; message?: string } };
-          if (parsed?.meta && parsed.meta.status === false) {
-            return {
-              ok: false,
-              provider: cfg.provider,
-              error: parsed.meta.message || 'ارسال پیامک توسط فراز اس‌ام‌اس رد شد.',
-            };
+        if (res.ok) {
+          try {
+            const parsed = JSON.parse(text) as { status?: string | boolean; message?: string };
+            if (parsed?.status === 'error' || parsed?.status === false) {
+              return {
+                ok: false,
+                provider: cfg.provider,
+                error: parsed.message || `خطای فراز اس‌ام‌اس: ${text.slice(0, 180)}`,
+              };
+            }
+          } catch {
+            // Non-JSON 200 OK
           }
-        } catch {
-          // Non-JSON 200 OK
+          return { ok: true, provider: cfg.provider };
         }
-        return { ok: true, provider: cfg.provider };
+
+        // If 401 on api.iranpayamak.com, fall back to edge.ippanel.com in case the user pasted an IPPanel Edge JWT token
+        if (res.status === 401) {
+          const edgeRes = await fetch('https://edge.ippanel.com/v1/api/send', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: cfg.apiKey,
+            },
+            body: JSON.stringify({
+              sending_type: 'pattern',
+              from_number: e164Sender,
+              code: patternCode.trim(),
+              recipients: [e164Recipient],
+              params,
+            }),
+          });
+          if (edgeRes.ok) return { ok: true, provider: 'IPPANEL_EDGE' };
+        }
+
+        this.logger.warn(`FarazSMS HTTP ${res.status}: ${text.slice(0, 240)}`);
+        return { ok: false, provider: cfg.provider, error: `خطای فراز اس‌ام‌اس (${res.status}): ${text.slice(0, 220)}` };
       } catch (err) {
-        this.logger.warn(`FarazSMS Edge exception: ${String(err)}`);
+        this.logger.warn(`FarazSMS exception: ${String(err)}`);
         return { ok: false, provider: cfg.provider, error: err instanceof Error ? err.message : String(err) };
       }
     }
